@@ -60,7 +60,7 @@ RETURN_JUDGMENT = obj(**JUDGMENT["properties"], new_mathematical_information=TEX
 ASSESS = obj(action=choice("continue", "converge", "blocked"), rationale=TEXT,
              remaining_structures=STRINGS, unexplored_approaches=STRINGS, obstructions=STRINGS)
 FINAL_REVIEW = obj(accepted_proof_valid=BOOL, contract_complete_and_preserved=BOOL, convergence_justified=BOOL,
-                   reconstruction=TEXT, assessment=TEXT, issues=STRINGS)
+                   reconstruction=TEXT, assessment=TEXT, issues=STRINGS, observations=STRINGS)
 BASELINE_REVIEW = obj(error_confirmed=BOOL, derivation=TEXT, affected_results=STRINGS)
 ROLE = {
     "A": "Alternative proof researcher. Build a direct proof, alternative formulation or structural identity.",

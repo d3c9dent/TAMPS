@@ -363,28 +363,40 @@ async def assess_cycle(ctx, prefix, decision, contract, original, common, stagna
     if evaluation["action"] != "converge" or stagnation < threshold or not evaluation["rationale"].strip():
         return None
     ctx.mark(verification="final independent mathematical and convergence review")
+    history = recent_history([*ctx.cycles, decision])
+    for item in history:
+        cycle_key = f"iterations/cycle_{item['cycle']:04}"
+        sessions = {ctx.receipt(f"{cycle_key}/r{n}/{role}")["session_id"]
+                    for n in (1, 2, 3) for role in ("A", "B", "C")}
+        item["distinct_discussion_sessions"] = len(sessions)
     independent = {"contract": contract, "original": original, "accepted": source_bundle(ctx.accepted),
-                   "convergence_rationale": evaluation, "completed_cycles": common["history"] + [{
-                       "cycle": decision["cycle"], "accepted": decision["accepted"], "strategy": decision["strategy"]}],
+                   "convergence_rationale": evaluation, "completed_cycles": history,
+                   "consecutive_stagnant": stagnation, "required_stagnation": threshold,
                    "accepted_evidence": accepted_evidence}
     reviews = await concurrent(ask(ctx, f"{prefix}/final-review-{i}", f"REVIEW_{i}",
                                    "Independently reconstruct the accepted proofs and assess the original contract "
                                    "and the convergence rationale. Identify unexamined worthwhile routes or open "
-                                   "proof obligations. Convergence is a scoped research judgment.",
+                                   "proof obligations. Use issues for unresolved defects that block convergence and observations "
+                                   "for informational comments. Convergence is a scoped research judgment.",
                                    independent, p.FINAL_REVIEW)
                                for i in range(1, ctx.config["verification"]["independent_reviewers"] + 1))
     independent_sessions(ctx, [f"{prefix}/assessment", *(
         f"{prefix}/final-review-{i}" for i in range(1, ctx.config["verification"]["independent_reviewers"] + 1))])
     decision["final_reviews"] = reviews
     ctx.save(f"{prefix}/verification/final-reviews.json", reviews)
-    permitted = all(all(r[k] for k in ("accepted_proof_valid", "contract_complete_and_preserved",
-                                        "convergence_justified")) and not r["issues"] and
-                    r["reconstruction"].strip() and r["assessment"].strip() for r in reviews)
+    failures = []
+    for index, review in enumerate(reviews, 1):
+        for field in ("accepted_proof_valid", "contract_complete_and_preserved", "convergence_justified",
+                      "reconstruction", "assessment"):
+            if not review[field] or isinstance(review[field], str) and not review[field].strip():
+                failures.append(f"Reviewer {index}: missing or negative {field}")
+        failures.extend(f"Reviewer {index}: {issue}" for issue in review["issues"])
+    permitted = not failures
     final = await ask(ctx, f"{prefix}/termination", "MAIN",
                       "Evaluate the independent final reports. Converge only if all accepted proofs and the "
                       "convergence rationale passed; otherwise continue on the stated route or explicitly "
                       "report the remaining mathematical obstruction. Explain the scope of termination.",
-                      {"assessment": evaluation, "reviews": reviews, "all_passed": permitted}, p.ASSESS)
+                      {"assessment": evaluation, "reviews": reviews, "all_passed": permitted, "blocking_findings": failures}, p.ASSESS)
     decision["termination_review"] = final
     if permitted and final["action"] == "converge" and final["rationale"].strip():
         return "CONVERGED"

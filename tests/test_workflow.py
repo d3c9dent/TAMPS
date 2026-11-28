@@ -219,6 +219,12 @@ def test_final_reviewer_can_prevent_convergence(setup):
     ctx = setup(refuse_final=True)
     assert run(ctx) == "BUDGET_EXHAUSTED"
     assert len(ctx.cycles[-1]["final_reviews"]) == 2
+    final_packet = next(payload for _, payload, schema in ctx.backend.calls if schema == p.FINAL_REVIEW)
+    assert all(item["assessment"] and item["distinct_discussion_sessions"] == 9
+               for item in final_packet["completed_cycles"])
+    verdict = next(payload for _, payload, _ in ctx.backend.calls if "all_passed" in payload)
+    assert verdict["all_passed"] is False
+    assert any("unexplored route" in reason for reason in verdict["blocking_findings"])
 
 
 def test_unknown_or_incomplete_review_coverage():
