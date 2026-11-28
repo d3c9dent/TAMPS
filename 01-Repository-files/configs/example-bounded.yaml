@@ -1,0 +1,5 @@
+# The public demonstration stops after three completed cycles or 40 active minutes.
+convergence:
+  max_cycles: 3
+resources:
+  max_runtime: 2400

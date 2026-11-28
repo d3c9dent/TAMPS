@@ -1,0 +1,7 @@
+include LICENSE CITATION.cff README.md ARCHITECTURE.md CHANGELOG.md SECURITY.md CONTRIBUTING.md .env.example
+recursive-include configs *.yaml *.txt
+recursive-include docs *.md *.json
+recursive-include examples *.tex *.md
+recursive-include tests *.py
+recursive-include scripts *.py *.sh
+recursive-include src/tamps/data *.yaml *.md

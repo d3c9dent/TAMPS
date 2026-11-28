@@ -1,0 +1,70 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.05in]{geometry}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\En}{\mathcal E}
+\newcommand{\av}{\operatorname{av}}
+\title{Discrete heat regularity on an arbitrary time grid}
+\author{TAMPS public benchmark}
+\date{}
+\begin{document}
+\maketitle
+
+Backward Euler damps high spatial frequencies even when successive time steps have very different lengths. We estimate the spatial energy at each node and both terms of the discrete evolution equation in the weighted square norm of time. The constants distinguish the contribution of the initial gradient from that of the forcing.
+
+Fix an integer~$M\ge2$, a mesh length~$h>0$, and a diffusivity~$\nu\ge0$. On complex periodic vectors indexed by~$j\in\mathbb Z/M\mathbb Z$ use the norm $\|v\|^2=M^{-1}\sum_j|v_j|^2$ and the mean $\av v=M^{-1}\sum_j v_j$. Put
+\begin{equation*}
+ (Lv)_j=\frac{\nu}{h^2}(2v_j-v_{j-1}-v_{j+1}),\qquad
+ \En(v)=\frac{\nu}{Mh^2}\sum_j |v_{j+1}-v_j|^2\,.
+\end{equation*}
+Given an integer~$N\ge0$, steps~$\tau_1,\dots,\tau_N>0$, an initial vector~$u^0$, and vectors~$f^1,\dots,f^N$, the discrete heat equation is
+\begin{equation}\label{eq:evolution}
+ D_m u+Lu^m=f^m,\qquad D_m u=(u^m-u^{m-1})/\tau_m\quad(1\le m\le N)\,.
+\end{equation}
+Write $F_n=\sum_{m=1}^n\tau_m\|f^m\|^2$ and take empty sums to be zero.
+
+\begin{theorem}[Uniform grid estimates]\label{thm:heat}
+For all the data specified above, equation~\eqref{eq:evolution} has a unique solution. For every $0\le n\le N$,
+\begin{align*}
+ \av u^n&=\av u^0+\sum_{m=1}^n\tau_m\av f^m,\\
+ \max_{0\le m\le n}\sqrt{\En(u^m)}
+ &\le\sqrt{\En(u^0)}+\sqrt{F_n/2},\\
+ \left(\sum_{m=1}^n\tau_m\|Lu^m\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+\sqrt{F_n},\\
+ \left(\sum_{m=1}^n\tau_m\|D_m u\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+2\sqrt{F_n}\,.
+\end{align*}
+These constants are independent of $M,h,\nu,N$ and all step ratios. No mean-zero condition is imposed. The estimates include $n=0$, $\nu=0$ and $M=2$.
+\end{theorem}
+\begin{proof}
+Set $(Gv)_j=(\sqrt{\nu}/h)(v_{j+1}-v_j)$, so $\En(v)=\|Gv\|^2$. In the inner product $\langle v,w\rangle=M^{-1}\sum_j v_j\overline{w_j}$, expanding $\langle Gv,Gw\rangle$ and shifting the periodic indices gives $\langle Gv,Gw\rangle=\langle Lv,w\rangle$. Thus
+\[
+ \langle(I+\tau_m L)v,v\rangle=\|v\|^2+\tau_m\En(v)\ge\|v\|^2.
+\]
+Each update matrix is injective and hence invertible on $\mathbb C^M$. Solving $(I+\tau_m L)u^m=u^{m-1}+\tau_m f^m$ successively gives the unique solution. Since $G\mathbf 1=0$ for the constant vector $\mathbf 1$, we have $\av(Lv)=\langle Lv,\mathbf 1\rangle=0$. Averaging~\eqref{eq:evolution}, multiplying by $\tau_m$, and summing through $n$ gives the mean identity.
+
+Write $d_m=D_m u$, $\ell_m=Lu^m$, $\delta_m=u^m-u^{m-1}$, and $\|a\|_r^2=\sum_{m=1}^r\tau_m\|a_m\|^2$. Polarizing the energy at consecutive nodes gives
+\begin{align*}
+ \En(u^m)-\En(u^{m-1})+\En(\delta_m)
+ &=2\operatorname{Re}\langle G\delta_m,Gu^m\rangle
+ =2\tau_m\operatorname{Re}\langle d_m,\ell_m\rangle\\
+ &=\tfrac{\tau_m}{2}\bigl(\|f^m\|^2-\|d_m-\ell_m\|^2\bigr),
+\end{align*}
+where the last equality uses $d_m+\ell_m=f^m$. Summing to any node $r$ yields
+\[
+ \En(u^r)+\sum_{m=1}^r\En(\delta_m)+\tfrac12\|d-\ell\|_r^2
+ =\En(u^0)+\tfrac12 F_r.
+\]
+For every $0\le r\le n$, the left side dominates $\En(u^r)$ and $F_r\le F_n$. Taking square roots and then the maximum gives the node estimate since $\sqrt{\En(u^0)+F_n/2}\le\sqrt{\En(u^0)}+\sqrt{F_n/2}$.
+
+At $r=n$ the same identity gives $\|d-\ell\|_n\le\sqrt{2\En(u^0)+F_n}$. Since $2d=f+(d-\ell)$ and $2\ell=f-(d-\ell)$, the weighted triangle inequality gives
+\[
+ \max\{\|d\|_n,\|\ell\|_n\}
+ \le\frac{\sqrt{F_n}+\sqrt{2\En(u^0)+F_n}}{2}
+ \le\sqrt{\En(u^0)/2}+\sqrt{F_n}.
+\]
+This proves the diffusion estimate and implies the stated derivative estimate with $2\sqrt{F_n}$. For $n=0$ both time sums vanish and only the initial node enters the maximum; for $N=0$ the prescribed initial vector is the entire solution. Periodic reindexing holds also for $M=2$, and when $\nu=0$ we have $G=L=0$ and $d=f$. Neither the mean nor the ratios of the positive steps enter the estimates.
+\end{proof}
+\end{document}

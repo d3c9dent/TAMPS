@@ -1,0 +1,20 @@
+project: {name: Periodic heat estimates on a nonuniform time grid}
+convergence: {max_cycles: 2}
+resources: {max_runtime: 2100}
+runtime: {agent_timeout_seconds: 420}
+models:
+  MAIN: {model: gpt-6.2-astra, reasoning: low}
+  A: {model: gpt-6.2-astra, reasoning: low}
+  B: {model: gpt-6.2-astra, reasoning: low}
+  C: {model: gpt-6.2-astra, reasoning: low}
+  REVIEW_1: {model: gpt-6.2-astra, reasoning: low}
+  REVIEW_2: {model: gpt-6.2-astra, reasoning: low}
+  LITERATURE: {model: gpt-6.2-astra, reasoning: low}
+research:
+  question: >-
+    Investigate at least one proof strategy fundamentally different from the original.
+    Preserve every quantifier, constant and endpoint of the principal theorem.
+    If an exact algebraic identity underpins a candidate, request a bounded Python
+    or SymPy check during mathematical construction and independently reproduce it
+    during verification. State exactly what the computation checks and derive the
+    mathematical argument separately.

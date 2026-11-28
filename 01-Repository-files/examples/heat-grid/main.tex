@@ -1,0 +1,82 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.05in]{geometry}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\En}{\mathcal E}
+\newcommand{\av}{\operatorname{av}}
+\title{Discrete heat regularity on an arbitrary time grid}
+\author{TAMPS public benchmark}
+\date{}
+\begin{document}
+\maketitle
+
+Backward Euler damps high spatial frequencies even when successive time steps have very different lengths. We estimate the spatial energy at each node and both terms of the discrete evolution equation in the weighted square norm of time. The constants distinguish the contribution of the initial gradient from that of the forcing.
+
+Fix an integer~$M\ge2$, a mesh length~$h>0$, and a diffusivity~$\nu\ge0$. On complex periodic vectors indexed by~$j\in\mathbb Z/M\mathbb Z$ use the norm $\|v\|^2=M^{-1}\sum_j|v_j|^2$ and the mean $\av v=M^{-1}\sum_j v_j$. Put
+\begin{equation*}
+ (Lv)_j=\frac{\nu}{h^2}(2v_j-v_{j-1}-v_{j+1}),\qquad
+ \En(v)=\frac{\nu}{Mh^2}\sum_j |v_{j+1}-v_j|^2\,.
+\end{equation*}
+Given an integer~$N\ge0$, steps~$\tau_1,\dots,\tau_N>0$, an initial vector~$u^0$, and vectors~$f^1,\dots,f^N$, the discrete heat equation is
+\begin{equation}\label{eq:evolution}
+ D_m u+Lu^m=f^m,\qquad D_m u=(u^m-u^{m-1})/\tau_m\quad(1\le m\le N)\,.
+\end{equation}
+Write $F_n=\sum_{m=1}^n\tau_m\|f^m\|^2$ and take empty sums to be zero. The three lemmas below are auxiliary to the final theorem. Their kernel estimates serve only its present proof.
+
+\begin{lemma}[Row and column bounds]\label{lem:products}
+For $\lambda\ge0$ let $q_m=(1+\tau_m\lambda)^{-1}$ and $R_{a,b}=\prod_{k=a}^b q_k$, with empty product one. For $1\le a\le b\le N$ and $p\in\{1,2\}$,
+\begin{equation*}
+ \sum_{j=a}^b\tau_j\lambda R_{j,b}^{p}\le\frac{1-R_{a,b}^{p}}{p},
+ \qquad
+ \sum_{m=a}^b\tau_m\lambda R_{a,m}^{p}\le\frac{1-R_{a,b}^{p}}{p}\,.
+\end{equation*}
+\end{lemma}
+\begin{proof}
+The inequality $(1+\tau_m\lambda)^p\ge1+p\tau_m\lambda$ gives $p\tau_m\lambda q_m^p\le1-q_m^p$. Multiplying by $R_{j+1,b}^p$ at $m=j$ bounds the first summand times~$p$ by $R_{j+1,b}^p-R_{j,b}^p$. Multiplication by $R_{a,m-1}^p$ instead gives $R_{a,m-1}^p-R_{a,m}^p$. Each difference telescopes in its own index.
+\end{proof}
+
+\begin{lemma}[Weighted convolution]\label{lem:convolution}
+For scalars $b_1,\ldots,b_n\in\mathbb C$ and $1\le n\le N$, define $w_m=\sum_{j=1}^m\tau_j R_{j,m}b_j$. Then
+\begin{equation*}
+ \sum_{m=1}^n\tau_m |\lambda w_m|^2\le\sum_{j=1}^n\tau_j|b_j|^2,
+ \qquad
+ \lambda|w_m|^2\le\tfrac12\sum_{j=1}^m\tau_j|b_j|^2\quad(1\le m\le n)\,.
+\end{equation*}
+\end{lemma}
+\begin{proof}
+The first row bound of Lemma~\ref{lem:products} with $p=1$ and weighted Cauchy--Schwarz give $|\lambda w_m|^2\le\sum_{j=1}^m\tau_j\lambda R_{j,m}|b_j|^2$. Multiply by~$\tau_m$, interchange the two finite sums, and apply the column bound with $p=1$ to the sum over $m\ge j$. For the pointwise estimate, ordinary Cauchy--Schwarz bounds $\lambda|w_m|^2$ by the product of $\sum_{j=1}^m\tau_j\lambda R_{j,m}^2$ and $\sum_{j=1}^m\tau_j |b_j|^2$. Apply the row bound with $p=2$.
+\end{proof}
+
+\begin{lemma}[One spatial frequency]\label{lem:mode}
+Suppose $z_0\in\mathbb C$ and $(z_m-z_{m-1})/\tau_m+\lambda z_m=b_m$ for $1\le m\le n$. Put $B=\sum_{m=1}^n\tau_m|b_m|^2$. Then
+\begin{align*}
+ \sqrt\lambda |z_m|&\le\sqrt\lambda |z_0|+\sqrt{B/2}\quad(0\le m\le n),\\
+ \left(\sum_{m=1}^n\tau_m|\lambda z_m|^2\right)^{1/2}
+ &\le\sqrt{\lambda/2}|z_0|+\sqrt B\,.
+\end{align*}
+\end{lemma}
+\begin{proof}
+Iteration gives $z_m=R_{1,m}z_0+w_m$ with $w_m$ from Lemma~\ref{lem:convolution} and $w_0=0$. The pointwise estimate follows from $R_{1,m}\le1$ and the pointwise bound on $w_m$. For the time norm, Lemma~\ref{lem:products} with $p=2$ gives $\sum_{m=1}^n\tau_m\lambda^2 R_{1,m}^2|z_0|^2\le\lambda|z_0|^2/2$. Add the time norm of $\lambda w_m$ by the triangle inequality and use Lemma~\ref{lem:convolution}. If $n=0$ both estimates follow directly.
+\end{proof}
+
+\begin{theorem}[Uniform grid estimates]\label{thm:heat}
+For all the data specified above, equation~\eqref{eq:evolution} has a unique solution. For every $0\le n\le N$,
+\begin{align*}
+ \av u^n&=\av u^0+\sum_{m=1}^n\tau_m\av f^m,\\
+ \max_{0\le m\le n}\sqrt{\En(u^m)}
+ &\le\sqrt{\En(u^0)}+\sqrt{F_n/2},\\
+ \left(\sum_{m=1}^n\tau_m\|Lu^m\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+\sqrt{F_n},\\
+ \left(\sum_{m=1}^n\tau_m\|D_m u\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+2\sqrt{F_n}\,.
+\end{align*}
+These constants are independent of $M,h,\nu,N$ and all step ratios. No mean-zero condition is imposed. The estimates include $n=0$, $\nu=0$ and $M=2$.
+\end{theorem}
+\begin{proof}
+The vectors with entries $e^{2\pi i k j/M}$, $0\le k<M$, form an orthonormal basis for the normalized spatial inner product. Indeed, summing their pairwise products reduces to the finite geometric sum, which vanishes for distinct indices. On the $k$th vector the shift gives the multiplier $e^{2\pi i k/M}$, so $L$ has eigenvalue $\lambda_k=4\nu h^{-2}\sin^2(\pi k/M)$. For the Fourier coefficients~$z_k$ of any vector~$v$, orthonormality gives $\|v\|^2=\sum_k|z_k|^2$ and $\En(v)=\sum_k\lambda_k|z_k|^2$ by applying the forward difference.
+
+In each frequency the evolution has the unique update $z_m=q_m(z_{m-1}+\tau_m b_m)$, where $b_m$ is the corresponding coefficient of $f^m$ and $q_m$ is taken at $\lambda=\lambda_k$. The zero-frequency recurrence gives the mean identity. Apply Lemma~\ref{lem:mode} at each frequency. For fixed~$m$ take the Euclidean norm in~$k$ of the pointwise bound, using the triangle inequality. The norm of the vector of $\sqrt B$ terms is $\sqrt{F_n}$ by orthonormality. Taking the maximum in~$m$ now gives the energy bound. The same triangle inequality in~$k$ applied to the time norm bound gives the claim for~$Lu^m$. Finally $D_m u=f^m-Lu^m$ and the triangle inequality in weighted space-time give the last estimate. Empty sums give the stated inequalities at~$n=0$. The multipliers are nonnegative even when $M=2$ or $\nu=0$, so each update remains valid.
+\end{proof}
+\end{document}
