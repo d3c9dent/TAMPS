@@ -115,6 +115,16 @@ def audit(root: Path) -> dict:
         require(response["response"] == result and response["receipt"] == receipt
                 and digest(result) == receipt["response_sha256"] and row["tokens"] == receipt["tokens"],
                 "Response transcript or accounting differs from native receipt.")
+        retrieval = receipt.get("source_retrieval")
+        if retrieval:
+            access = read_json(local_path(root, folder_key + "/retrieved-sources.json"))
+            require(set(access) == {"original", "accepted"} and digest(access) == retrieval["sha256"],
+                    "Supplemental source packet differs from its receipt.")
+            require(len(json.dumps(access, sort_keys=True, ensure_ascii=False, allow_nan=False).encode())
+                    == retrieval["bytes"], "Supplemental source byte count differs.")
+            require(retrieval["request_turn_id"] not in turns and 0 < retrieval["first_turn_tokens"] <= receipt["tokens"],
+                    "Source request identity or cumulative accounting differs.")
+            turns.add(retrieval["request_turn_id"])
         model_calls[key] = (receipt, request["data"])
 
     audited_versions: list[dict] = []

@@ -9,15 +9,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import literature
+from . import knowledge, literature
 from . import protocol as p
 from .computations import run_calculation
 from .manuscript import apply_edits, compare_page_geometry, compile_project, metrics, source_bundle
 from .store import Interrupted, local_path, tree_hash
 
 
-async def ask(ctx, key, role, task, evidence, schema):
-    return await ctx.call(key, role, p.BOUNDARY + "\n\n" + task, evidence, schema)
+async def ask(ctx, key, role, task, evidence, schema, *, reasoning=None):
+    return await ctx.call(key, role, p.BOUNDARY + "\n\n" + task, evidence, schema, reasoning=reasoning)
 
 
 async def concurrent(coroutines):
@@ -120,21 +120,34 @@ async def run_round(ctx, key, requests):
     raise AssertionError("Unreachable round retry state")
 
 
-async def discussion(ctx, prefix, base, common, n):
+async def discussion(ctx, prefix, base, common, n, source_index=None):
     rounds: list[dict] = []
     for index, (instructions, schema) in enumerate(p.ROUND, 1):
         ctx.mark(phase="discussion", cycle=n, discussion_round=index)
         requests = []
         key = f"{prefix}/r{index}"
+        selected = base
+        omitted: list[dict] = []
+        if source_index and ctx.config["research"]["context_policy"] == "dependency_aware":
+            selected, omitted = knowledge.select_discussion(base, source_index, common["contract"], rounds)
+        ctx.save(f"{prefix}/knowledge/round_{index:02}-selection.json", {"omitted_proofs": omitted})
         for role, role_task in p.ROLE.items():
             # The durable own-role transcript carries mathematical continuity across fresh executions.
             memory = []
             for previous in ctx.cycles:
                 fn = ctx.root / f"iterations/cycle_{previous['cycle']:04}/discussion/round_03/{role}.json"
                 if fn.is_file():
-                    memory.append(json.loads(fn.read_text(encoding="utf-8")))
+                    prior = json.loads(fn.read_text(encoding="utf-8"))
+                    memory.append({k: prior[k] for k in ("plan", "missing_lemmas", "counterexamples")})
             task = p.BOUNDARY + "\n\n" + role_task + " " + instructions
-            evidence = {**common, "accepted": base, "prior_rounds": list(rounds), "own_prior_cycles": memory}
+            task += (" Cite exact claim labels and decisive identities. Keep each field concise; "
+                     "avoid restating the same derivation in multiple fields. Preserve every needed condition.")
+            evidence = {**common, "accepted": selected, "prior_rounds": list(rounds), "own_prior_cycles": memory}
+            if source_index and ctx.config["research"]["context_policy"] == "dependency_aware":
+                evidence["contract"] = knowledge.bind_quotes(common["contract"], selected)
+                task += " Any statement_quote_span is an exact pair of Python character offsets into its supplied file."
+            if omitted:
+                evidence["omitted_auxiliary_proofs"] = omitted
             requests.append((f"{key}/{role}", role, task, evidence, schema))
         answers = dict(zip(p.ROLE, await run_round(ctx, key, requests)))
         independent_sessions(ctx, [f"{prefix}/r{j}/{role}" for j in range(1, index + 1) for role in p.ROLE])
@@ -248,6 +261,11 @@ def authorized_calculations(ctx, specs):
     return problems
 
 
+def selected_effort(plan, kind):
+    effort = plan.get("reasoning_allocation", {}).get(kind, "configured")
+    return None if effort == "configured" else effort
+
+
 async def attempt(ctx, prefix, num, base_path, source, common, plan, references, records, prev, base_build):
     key = f"{prefix}/attempt_{num}"
     result: dict[str, Any] = {"attempt": num, "accepted": False, "issues": [], "reviews": []}
@@ -255,7 +273,8 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
     ctx.mark(phase="construction", verification="pending", objective=plan["objective"])
     evidence = {**common, "accepted": source, "plan": plan, "checked_sources": references,
                 "computations": records, "targeted_repair": prev}
-    draft = await ask(ctx, f"{key}/author", "A", p.AUTHOR_TASK, evidence, p.CANDIDATE)
+    draft = await ask(ctx, f"{key}/author", "A", p.AUTHOR_TASK, evidence, p.CANDIDATE,
+                      reasoning=selected_effort(plan, "author"))
     ctx.save(f"{key}/derivation.json", draft)
     problems = result["issues"]
     if draft["status"] != "complete" or draft["missing"]:
@@ -300,13 +319,14 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
         if tree_hash(tree) != digest:
             raise RuntimeError("Candidate source changed during compilation or computation.")
         independent = {"contract": common["contract"], "candidate_sha256": digest, "entry": ctx.entry, "accepted": source,
-                       "candidate": source_bundle(tree), "references": references, "compilation": build,
+                       "candidate": source_bundle(tree), "references": references, "compilation": knowledge.compact_build(build),
                        "geometry_check": result["geometry_check"],
                        "computations": {"initial": records, "reproduced": replay}, "structural_metrics":
                        {"before": before, "after": after}}
         ctx.mark(verification="independent reviews A–E")
         count = ctx.config["verification"]["independent_reviewers"]
-        reviews = await concurrent(ask(ctx, f"{key}/review-{i}", f"REVIEW_{i}", p.REVIEW_TASK, independent, p.REVIEW)
+        reviews = await concurrent(ask(ctx, f"{key}/review-{i}", f"REVIEW_{i}", p.REVIEW_TASK, independent, p.REVIEW,
+                                       reasoning=selected_effort(plan, "reviewer"))
                                    for i in range(1, count + 1))
         independent_sessions(ctx, [f"{key}/author", *(f"{key}/review-{i}" for i in range(1, count + 1))])
         protected = {c["id"] for c in common["contract"]["results"] if c["protected"]}
@@ -417,6 +437,7 @@ def finish(ctx, status, decision):
 async def run_workflow(ctx):
     """Run from the last complete cycle. All model and tool keys are stable across a restart."""
     ctx.check()
+    ctx.source_library = None
     if ctx.cycles and ctx.cycles[-1].get("terminal"):
         finish(ctx, ctx.cycles[-1]["terminal"], ctx.cycles[-1])
         return
@@ -454,11 +475,43 @@ async def run_workflow(ctx):
         before = previous.get("metrics") or metrics(base_path, build["pages"])
         common = {"entry": ctx.entry, "contract": contract, "history": recent_history(cycles),
                   "metrics": before, "mathematics_policy": ctx.config["mathematics"]}
-        rounds = await discussion(ctx, prefix, accepted, common, n)
+        ctx.source_library = {"original": original, "accepted": accepted}
+        prior_index = None
+        prior_path = ctx.root / f"iterations/cycle_{n-1:04}/knowledge/accepted-index.json"
+        if prior_path.is_file():
+            prior_index = json.loads(prior_path.read_text(encoding="utf-8"))
+        source_index = await ctx.step(f"{prefix}/index", lambda: knowledge.index_sources(
+            ctx.root, accepted, prior_index))
+        ctx.save(f"{prefix}/knowledge/index.json", source_index)
+        memory = knowledge.research_memory(ctx, cycles, contract, pin["version"], source_index)
+        ctx.save(f"{prefix}/knowledge/memory.json", memory)
+        if memory["checked_proofs"]:
+            common["verified_knowledge"] = {
+                "accepted_version": pin["version"], "tree_sha256":memory["checked_proofs"][0]["source_tree_sha256"],
+                "checked_result_ids":[r["contract_record"]["id"] for r in memory["reviewed_claims"]],
+                "scope":"Independent AI review of the current accepted source under the frozen contract."}
+        if memory["attempts"]:
+            common["failed_routes"] = [{"cycle": item["cycle"], "strategy": item["strategy"],
+                                       "obstructions": item["obstructions"]} for item in memory["attempts"]
+                                      if not item["accepted"]]
+        question = ctx.config["research"]["question"]
+        if question:
+            common["operator_research_question"] = question
+        rounds = await discussion(ctx, prefix, accepted, common, n, source_index)
         limited = not all(common["mathematics_policy"][name] for name in (
             "symbolic_computation", "numerical_experiments", "counterexample_search"))
         plan_schema = p.POLICY_PLAN if limited else p.PLAN
         task = p.PLAN_TASK
+        allowed = ctx.config["research"]["allowed_reasoning"]
+        if allowed:
+            levels = p.choice("configured", *allowed)
+            plan_schema = p.obj(**plan_schema["properties"], reasoning_allocation=p.obj(
+                author=levels, reviewer=levels, rationale=p.TEXT))
+            task += (" Allocate operator-authorized reasoning levels to proof construction and independent review "
+                     "according to the mathematical difficulty. Explain the allocation. Preserve all review gates.")
+        if question:
+            task += (" Address the operator research question while preserving all contract and review requirements. "
+                     "A computational witness must be reproducible and bounded in scope.")
         if limited:
             task += " Honor all mathematics_policy flags and declare the purpose of each calculation."
         plan = await ask(ctx, f"{prefix}/plan", "MAIN", task,
@@ -476,10 +529,30 @@ async def run_workflow(ctx):
         prior_refs = previous.get("references", [])
         references = prior_refs + [r for r in findings["verified"] if r not in prior_refs]
         obstacles = authorized_calculations(ctx, plan["calculations"])
-        strategy = " ".join(plan["strategy"].lower().split())
-        if any(not c["accepted"] and " ".join(c["strategy"].lower().split()) == strategy for c in cycles):
+        strategy = knowledge.strategy_key(plan["strategy"])
+        if any(not c["accepted"] and knowledge.strategy_key(c["strategy"]) == strategy for c in cycles):
             if not has_new_evidence(plan["new_information"]):
                 obstacles.append("Repeated failed strategy has no new mathematical evidence.")
+        attempted = [item for item in memory["attempts"] if
+                     knowledge.strategy_key(item["strategy"]) == strategy]
+        if (attempted and not attempted[-1]["accepted"] and not has_new_evidence(plan["new_information"])
+                and not obstacles):
+            obstacles.append("The proposed strategy matches a recorded failed proof attempt with no new evidence.")
+        previously_failed = (attempted and not attempted[-1]["accepted"]) or any(
+            not c["accepted"] and knowledge.strategy_key(c["strategy"]) == strategy for c in cycles)
+        if plan["action"] == "construct" and previously_failed and not obstacles:
+            prior_attempts = [c for c in cycles if knowledge.strategy_key(c["strategy"]) == strategy]
+            check = await ask(ctx, f"{prefix}/new-evidence", "C",
+                              "Compare the claimed new evidence with the actual previous failure. Identify the "
+                              "specific new identity, estimate, lemma or counterexample and whether it gives a "
+                              "mathematical reason to retry this route. Reject a paraphrase or a promise to try.",
+                              {"plan":plan, "earlier_attempts":attempted, "earlier_cycles":recent_history(prior_attempts),
+                               "current_syntheses":rounds[-1], "contract":contract, "accepted":accepted},
+                              p.obj(justifies_retrial=p.BOOL, comparison=p.TEXT))
+            ctx.save(f"{prefix}/mathematics/retrial.json", check)
+            if not check["justifies_retrial"] or not check["comparison"].strip():
+                obstacles.append("Critic identified no new mathematical evidence for the repeated route: "
+                                 + check["comparison"])
         decision["obstructions"].extend(obstacles)
         if plan["action"] == "construct" and not obstacles:
             base_build = build
@@ -504,20 +577,28 @@ async def run_workflow(ctx):
                     break
                 if result["judgment"]["action"] != "repair" or not result["judgment"]["targeted_changes"]:
                     break
-                feedback = {"failed": result, "previous_author_output": json.loads(
-                    (ctx.root / prefix / f"attempt_{num}/derivation.json").read_text(encoding="utf-8"))}
+                feedback = knowledge.repair_context(result, json.loads(
+                    (ctx.root / prefix / f"attempt_{num}/derivation.json").read_text(encoding="utf-8")))
         stagnation = 0
         for item in reversed([*cycles, decision]):
             if item["accepted"]:
                 break
             stagnation += 1
-        evidence = {"baseline_build": build, "latest_metrics": decision.get("metrics", before),
+        evidence = {"baseline_build": knowledge.compact_build(build), "latest_metrics": decision.get("metrics", before),
                     "references": decision.get("references", prior_refs),
                     "computations": [c.get("computations", []) for c in [*cycles, decision] if c["accepted"]],
                     "accepted_pdf": decision.get("pdf", previous.get("pdf", "baseline-build/manuscript.pdf"))}
+        ctx.source_library = {"original": original, "accepted": source_bundle(ctx.accepted)}
         status = await assess_cycle(ctx, prefix, decision, contract, original, common, stagnation, evidence)
         decision["terminal"] = status
         ctx.save(f"{prefix}/decision.json", decision)
+        # Include a final accepted revision even if no further cycle is launched.
+        final_index = source_index
+        if decision["accepted"]:
+            final_index = knowledge.index_sources(ctx.root, source_bundle(ctx.accepted), source_index)
+        ctx.save(f"{prefix}/knowledge/accepted-index.json", final_index)
+        ctx.save("knowledge/current.json", knowledge.research_memory(
+            ctx, [*cycles, decision], contract, ctx.version, final_index))
         ctx.finish_cycle(n, decision["accepted"], decision)
         if status:
             finish(ctx, status, decision)

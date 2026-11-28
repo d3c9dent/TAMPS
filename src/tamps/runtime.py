@@ -27,6 +27,7 @@ class Context:
         if store.meta.get("pricing") != pricing:
             store.mark(pricing=pricing)
         self.pending: set[asyncio.Task] = set()
+        self.source_library: dict | None = None
 
     @property
     def version(self) -> int:
@@ -80,9 +81,29 @@ class Context:
     def _fingerprint(self, value):
         return hashlib.sha256(encoded(value).encode()).hexdigest()
 
-    async def call(self, key, role, instruction, payload, schema, *, retries=None):
+    async def call(self, key, role, instruction, payload, schema, *, retries=None, reasoning=None):
         self.check()
-        fingerprint = self._fingerprint([role, instruction, payload, schema, self.config["models"][role]])
+        from .backend import SOURCE_INSTRUCTION
+        if reasoning is not None and reasoning not in self.config["research"]["allowed_reasoning"]:
+            raise ValueError("Unapproved adaptive reasoning setting")
+        contextual = getattr(self.backend, "invoke_with_context", None)
+        source_library = self.source_library
+        if source_library and all(v in payload.values() for v in source_library.values()):
+            source_library = None
+        if source_library and contextual:
+            instruction += SOURCE_INSTRUCTION
+        elif source_library:
+            # A backend lacking the bounded in-session retrieval protocol must receive complete evidence.
+            payload = {**payload, "complete_manuscripts": source_library}
+        if reasoning is not None and not contextual:
+            raise ValueError("Backend cannot attest the allocated reasoning setting")
+        options = self.config["models"][role]
+        spec = [role, instruction, payload, schema, options]
+        if source_library:
+            spec.append(self._fingerprint(source_library))
+        if reasoning is not None:
+            spec.append(reasoning)
+        fingerprint = self._fingerprint(spec)
         retry = self.config["runtime"]["retries"] if retries is None else retries
         for number in range(retry + 1):
             self.check()
@@ -94,7 +115,11 @@ class Context:
                                                     data=payload, schema=schema))
             receipt = {}
             try:
-                worker = asyncio.create_task(self.backend.invoke(role, instruction, payload, schema))
+                if contextual and (source_library or reasoning is not None):
+                    job = contextual(role, instruction, payload, schema, sources=source_library, reasoning=reasoning)
+                else:
+                    job = self.backend.invoke(role, instruction, payload, schema)
+                worker = asyncio.create_task(job)
                 self.pending.add(worker)
                 try:
                     value, receipt = await asyncio.wait_for(worker, self.config["runtime"]["agent_timeout_seconds"] + 10)
@@ -104,6 +129,10 @@ class Context:
                     raise ValueError("Missing provider session ID")
                 if type(receipt.get("tokens")) is not int or receipt["tokens"] < 0:
                     raise ValueError("Missing provider token accounting")
+                if receipt.get("source_retrieval"):
+                    if not source_library or self._fingerprint(source_library) != receipt["source_retrieval"]["sha256"]:
+                        raise ValueError("Returned source retrieval fingerprint differs from the authorized manuscript packet")
+                    self.save(f"{path}/retrieved-sources.json", source_library)
                 tokens, cost = self._account(receipt)
                 self.save(f"{path}/response.json", {"response":value, "receipt":receipt})
                 validate(instance=value, schema=schema)

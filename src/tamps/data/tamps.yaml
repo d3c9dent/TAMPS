@@ -3,6 +3,9 @@ project:
   language: en
 research:
   mode: deep
+  question: ""
+  context_policy: dependency_aware
+  allowed_reasoning: []
   discussion_agents: 3
   discussion_rounds: 3
   parallel_execution: true

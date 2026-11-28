@@ -44,6 +44,7 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
         _merge(cfg, custom)
     fixed = yaml.safe_load(template())
     variable = {
+        "research.question", "research.context_policy", "research.allowed_reasoning",
         "verification.independent_reviewers", "tools.allowed_adapters", "project.name", "literature.policy", "verification.auto_repair", "convergence.stagnation_cycles",
         "convergence.max_cycles", "resources.max_runtime", "resources.max_tokens", "resources.max_cost",
         "runtime.codex_executable", "runtime.agent_timeout_seconds", "runtime.retries",
@@ -62,6 +63,15 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
                 raise ValueError(f"{section}.{key} must equal {default!r}")
     if cfg["literature"]["policy"] not in ("auto", "always", "never"):
         raise ValueError("literature.policy must be auto, always or never")
+    research = cfg["research"]
+    if not isinstance(research["question"], str) or len(research["question"]) > 4000:
+        raise ValueError("research.question must be text of up to 4000 characters")
+    if research["context_policy"] not in ("dependency_aware", "complete"):
+        raise ValueError("research.context_policy must be dependency_aware or complete")
+    efforts = research["allowed_reasoning"]
+    if not isinstance(efforts, list) or any(r not in ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+                                            for r in efforts) or len(efforts) != len(set(efforts)):
+        raise ValueError("Invalid research.allowed_reasoning")
     adapters = cfg["tools"]["allowed_adapters"]
     if not isinstance(adapters, list) or any(
         name not in ("python", "sympy", "sage", "mathematica", "lean") for name in adapters
