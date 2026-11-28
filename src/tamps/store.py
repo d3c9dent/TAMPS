@@ -352,10 +352,21 @@ class Store:
         data = self.meta
         data["active_agents"] = [dict(row) for row in self.db.execute(
             "SELECT role,key,started FROM attempts WHERE ended IS NULL ORDER BY started")]
-        data["usage"] = dict(self.db.execute(
-            "SELECT COALESCE(SUM(tokens),0) AS tokens, COALESCE(SUM(cost),0) AS estimated_usd,"
-            "count(*) AS attempts FROM attempts").fetchone())
-        data["usage"]["active_seconds"] = data["elapsed"]
+        usage = dict(self.db.execute("""
+            SELECT COALESCE(SUM(tokens),0) AS tokens, COUNT(*) AS attempts,
+                COALESCE(SUM(COALESCE(json_extract(receipt,'$.usage.input_tokens'),
+                                      json_extract(receipt,'$.provider.usage.input_tokens'),0)),0) AS reported_input,
+                COALESCE(SUM(COALESCE(json_extract(receipt,'$.usage.output_tokens'),
+                                      json_extract(receipt,'$.provider.usage.output_tokens'),0)),0) AS reported_output,
+                COUNT(CASE WHEN role != 'TOOL' AND ended IS NOT NULL AND tokens = 0 THEN 1 END)
+                    AS attempts_without_reported_tokens
+            FROM attempts
+        """).fetchone())
+        rates = data.get("pricing")
+        usage["estimated_usd"] = None if not rates else (
+            usage["reported_input"] * rates[0] + usage["reported_output"] * rates[1]) / 1e6
+        usage["active_seconds"] = data["elapsed"]
+        data["usage"] = usage
         return data
 
 

@@ -68,8 +68,17 @@ def comparison(store, first, second):
         task = f"{row['task']}/compile" if row["version"] else "baseline/compile"
         build = store.db.execute("SELECT result FROM tasks WHERE key=? AND state='done'", (task,)).fetchone()
         pages.append(json.loads(build[0]).get("pages") if build else row["decision"].get("pages"))
+    assessments = []
+    for row in (old, new):
+        if row["version"]:
+            evidence, side = row["decision"], "after"
+        else:
+            first_change = store.db.execute("SELECT decision FROM versions WHERE version=1").fetchone()
+            evidence, side = (json.loads(first_change[0]) if first_change else {}), "before"
+        assessments.append([r[side] for r in evidence.get("reviews", []) if side in r])
     return {"from":first, "to":second, "original_metrics":metrics(sources[0], pages[0]),
-            "revised_metrics":metrics(sources[1], pages[1]), "decision":new["decision"]}
+            "revised_metrics":metrics(sources[1], pages[1]), "original_reviewer_assessments":assessments[0],
+            "revised_reviewer_assessments":assessments[1], "decision":new["decision"]}
 
 
 def export(root: Path, dest: Path):

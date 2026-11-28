@@ -52,7 +52,8 @@ def show(body):
 def doctor(args):
     cfg = load_config(args.config)
     if not args.live:
-        show({"version":__version__, "backend":cfg["runtime"]["backend"],
+        from .backend import health
+        show({"native_client":health(cfg), "version":__version__, "backend":cfg["runtime"]["backend"],
               "executables":{k:shutil.which(k) for k in [cfg["runtime"]["codex_executable"],"latexmk",
                                                         "pdflatex","bwrap","sandbox-exec","sage","lean","wolframscript"]},
               "model_access":"Untested. Use doctor --live for invocation receipts."})
@@ -74,6 +75,15 @@ def doctor(args):
             receipts = [json.loads(r[0]) for r in store.db.execute("SELECT receipt FROM attempts WHERE session_id IS NOT NULL")]
         show({"status":status,"receipts":receipts})
         return int(status["report"].get("reason") != "Live preflight passed")
+
+
+def monitor(store):
+    result = store.status()
+    result["rejected_candidates"] = sorted(p.name for p in (store.root/"rejected").glob("*.json"))
+    last = result.get("decision")
+    obstacles = last.get("obstructions", []) if isinstance(last, dict) else []
+    result["remaining_obstacles"] = (result.get("report") or {}).get("obstructions", obstacles)
+    return result
 
 
 def dispatch(args):
@@ -101,15 +111,15 @@ def dispatch(args):
     with contextlib.closing(Store(root)) as store:
         if args.cmd in ("pause","stop"):
             store.control("PAUSED" if args.cmd == "pause" else "STOPPED_BY_USER")
-            show(store.status())
+            show(monitor(store))
         elif args.cmd == "status":
-            show(store.status())
+            show(monitor(store))
         elif args.cmd == "watch":
             if args.interval <= 0:
                 raise ValueError("--interval must be positive")
             previous = None
             while True:
-                status = store.status()
+                status = monitor(store)
                 if status != previous:
                     show(status)
                     previous = status
@@ -122,7 +132,7 @@ def dispatch(args):
             show([{"seq":r[0],"time":r[1],"kind":r[2],"detail":json.loads(r[3])} for r in store.db.execute(
                 "SELECT seq,at,kind,detail FROM events ORDER BY seq")])
         elif args.cmd == "inspect":
-            show({"project":str(root), "status":store.status(),
+            show({"project":str(root), "status":monitor(store),
                   "versions":[dict(r) for r in store.db.execute("SELECT version,path,digest FROM versions")],
                   "cycles":[json.loads(r[0]) for r in store.db.execute("SELECT decision FROM cycles ORDER BY cycle")],
                   "artifacts":[str(p.relative_to(root)) for p in sorted(root.glob("*/"))]})

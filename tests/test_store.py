@@ -242,3 +242,15 @@ def test_additional_reviewer_has_independent_model_settings(tmp_path):
     cfg = tmp_path/"tamps.yaml"
     cfg.write_text("verification: {independent_reviewers: 3}\nmodels: {REVIEW_3: {model: custom-reviewer, reasoning: max}}")
     assert load_config(cfg)["models"]["REVIEW_3"]["model"] == "custom-reviewer"
+
+
+def test_unpriced_calls_remain_unpriced_until_rates_are_supplied(project):
+    with contextlib.closing(Store(project)) as db:
+        db.start(False)
+        ctx = Context(db,load_config(),CountBackend())
+        asyncio.run(ctx.call("paid","A","Check",{},SCHEMA))
+        assert db.status()["usage"]["estimated_usd"] is None
+        cfg = load_config()
+        cfg["runtime"].update(input_usd_per_million=1,output_usd_per_million=2)
+        Context(db,cfg,CountBackend())
+        assert db.status()["usage"]["estimated_usd"] == 0.000004

@@ -22,6 +22,10 @@ class Context:
         self.config = config
         self.backend = backend
         self.entry = store.meta["entry"]
+        rates = [config["runtime"][k] for k in ("input_usd_per_million", "output_usd_per_million")]
+        pricing = None if None in rates else rates
+        if store.meta.get("pricing") != pricing:
+            store.mark(pricing=pricing)
         self.pending: set[asyncio.Task] = set()
 
     @property
