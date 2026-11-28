@@ -223,3 +223,40 @@ def test_layout_declarations_are_frozen(tmp_path, old, new):
     (src / 'main.tex').write_text(old)
     with pytest.raises(ValueError, match='layout'):
         apply_edits(src, tmp_path / 'candidate', [{'path': 'main.tex', 'before': old, 'after': new}])
+
+
+def test_real_pdf_geometry_covers_later_pages_and_accepts_added_length(tmp_path):
+    from tamps.manuscript import compare_page_geometry
+
+    _require_latex()
+    if not shutil.which('pdfinfo'):
+        pytest.skip('Requires Poppler for physical page geometry.')
+    src = tmp_path / 'base'
+    src.mkdir()
+    (src / 'main.tex').write_text(
+        r'\documentclass{article}\begin{document}First.\newpage Second.\end{document}')
+    old = compile_project(src, 'main.tex', tmp_path / 'first-build')
+    _check_isolation(old)
+    assert old['ok'], old['error']
+    for name, text, status in (
+        ('crop', r'\pdfpageattr{/CropBox [0 0 240 300]}Second.', 'changed'),
+        ('longer', 'Second.' + 70 * r'\par Additional proof detail.', 'matched'),
+    ):
+        # Page 1 has the original size and the source layout guards allow both edits.
+        tree = tmp_path / name
+        apply_edits(src, tree, [{'path': 'main.tex', 'before': 'Second.', 'after': text}])
+        new = compile_project(tree, 'main.tex', tmp_path / (name + '-build'))
+        assert new['ok'], new['error']
+        assert new['page_size'] == old['page_size']
+        assert compare_page_geometry(old, new)['status'] == status
+    assert new['pages'] > old['pages']
+
+
+def test_page_geometry_evidence_gaps_are_explicit():
+    from tamps.manuscript import compare_page_geometry
+
+    assert compare_page_geometry({}, {})['status'] == 'unavailable'
+    old = {'page_size': '595.00 x 842.00 pts (A4)'}
+    assert compare_page_geometry(old, {})['status'] == 'uncomparable'
+    assert compare_page_geometry(old, {'page_size': '595 x 842 pts'})['status'] == 'limited'
+    assert compare_page_geometry(old, {'page_size': '612 x 792 pts'})['status'] == 'changed'

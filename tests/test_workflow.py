@@ -504,3 +504,22 @@ def test_reinstating_exact_source_needs_new_information_and_justification(setup,
     else:
         assert ctx.version == 1 and VALID in (ctx.accepted / "main.tex").read_text()
         assert any("Gate E: an exact earlier version" in issue for issue in ctx.cycles[1]["obstructions"])
+
+
+def test_physical_page_size_change_blocks_main_acceptance(setup, monkeypatch):
+    ctx = setup()
+    ctx.config["convergence"]["max_cycles"] = 1
+
+    def compile_with_boxes(tree, entry, out):
+        receipt = stub_compile(tree, entry, out)
+        width = 612 if out.name == "baseline-build" else 720
+        boxes = {k: [0, 0, width, 792] for k in ("MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox")}
+        return {**receipt, "page_geometry": [{"pages": 1, "format": {"rotation": 0, **boxes}}]}
+
+    monkeypatch.setattr(workflow, "compile_project", compile_with_boxes)
+    assert run(ctx) == "BUDGET_EXHAUSTED"
+    assert ctx.version == 0
+    rejection = json.loads(next(ctx.root.glob("rejected/*.json")).read_text())
+    assert rejection["judgment"]["action"] == "accept"
+    assert rejection["geometry_check"]["status"] == "changed"
+    assert any("Gate D: Physical PDF page boxes" in item for item in rejection["issues"])

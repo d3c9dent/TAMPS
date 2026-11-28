@@ -269,6 +269,54 @@ def _fingerprint(directory: Path) -> str:
     return digest.hexdigest()
 
 
+_BOX_NAMES = ('MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'ArtBox')
+
+
+def _pdf_page_geometry(info: str, pages: int) -> list[dict]:
+    """Parse Poppler's per-page records, grouping contiguous identical physical formats."""
+    observed: dict[int, dict] = {}
+    for page, key, raw in re.findall(r'^Page\s+(\d+)\s+(rot|\w+Box):\s*([^\n]+)$', info, re.M):
+        if key in _BOX_NAMES:
+            coords = [float(n) for n in raw.split()]
+            if len(coords) != 4:
+                raise ValueError('Invalid PDF page box.')
+            observed.setdefault(int(page), {})[key] = coords
+        elif key == 'rot':
+            observed.setdefault(int(page), {})['rotation'] = int(raw)
+    runs: list[dict] = []
+    for index in range(1, pages + 1):
+        geometry = observed.get(index, {})
+        if set(geometry) != {*_BOX_NAMES, 'rotation'}:
+            raise ValueError(f'Missing physical dimensions for PDF page {index}.')
+        if runs and geometry == runs[-1]['format']:
+            runs[-1]['pages'] += 1
+        else:
+            runs.append({'pages': 1, 'format': geometry})
+    return runs
+
+
+def compare_page_geometry(accepted: dict, candidate: dict) -> dict:
+    """Compare physical page formats, allowing a section to span more or fewer pages."""
+    old, new = accepted.get('page_geometry'), candidate.get('page_geometry')
+    if old and new:
+        if accepted['pages'] != candidate['pages']:
+            old, new = ([row['format'] for row in runs] for runs in (old, new))
+        if old == new:
+            return {'status': 'matched', 'detail': 'PDF page boxes and rotation agree.'}
+        return {'status': 'changed', 'detail': 'Physical PDF page boxes or rotation changed.'}
+    sizes = [re.search(r'([\d.]+)\s*x\s*([\d.]+)\s*pts', side.get('page_size') or '')
+             for side in (accepted, candidate)]
+    if all(sizes):
+        old_size, new_size = (tuple(float(n) for n in m.groups()) for m in sizes if m)
+        if old_size != new_size:
+            return {'status': 'changed', 'detail': 'First-page physical dimensions changed.'}
+        return {'status': 'limited', 'detail': 'First-page dimensions agree. A legacy build lacks full page boxes.'}
+    if old or new or any(sizes):
+        return {'status': 'uncomparable', 'detail': 'Only one build has comparable PDF geometry evidence.'}
+    return {'status': 'unavailable', 'detail': 'PDF geometry unavailable for both builds. '
+            'The physical layout comparison requires Poppler pdfinfo.'}
+
+
 def compile_project(tree: Path, entry: str, out: Path) -> dict:
     """Build from a disposable copy, converge references, and retain a private build receipt."""
     report: dict = {'ok': False, 'pages': None, 'error': '', 'runs': [], 'runtime_error': False}
@@ -352,12 +400,13 @@ def compile_project(tree: Path, entry: str, out: Path) -> dict:
             report['pages'] = int(printed[-1])
             pdfinfo = shutil.which('pdfinfo')
             if pdfinfo:
-                info = run([pdfinfo, '-box', f'{job}.pdf'])
+                info = run([pdfinfo, '-box', '-f', '1', '-l', str(report['pages']), f'{job}.pdf'])
                 pagecount = re.search(r'^Pages:\s+(\d+)\s*$', info, re.M)
-                size = re.search(r'^Page size:\s+([^\n]+)', info, re.M)
+                size = re.search(r'^Page\s+1 size:\s+([^\n]+)', info, re.M)
                 if not pagecount or int(pagecount[1]) != report['pages']:
                     raise ValueError('PDF page count disagrees with the TeX log.')
                 report['page_size'] = size[1] if size else None
+                report['page_geometry'] = _pdf_page_geometry(info, report['pages'])
             fd, staged = tempfile.mkstemp(dir=out)
             with os.fdopen(fd, 'wb') as handle:
                 handle.write(pdf)

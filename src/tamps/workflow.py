@@ -12,8 +12,8 @@ from typing import Any
 from . import literature
 from . import protocol as p
 from .computations import run_calculation
-from .manuscript import apply_edits, compile_project, metrics, source_bundle
-from .store import Interrupted, tree_hash
+from .manuscript import apply_edits, compare_page_geometry, compile_project, metrics, source_bundle
+from .store import Interrupted, local_path, tree_hash
 
 
 async def ask(ctx, key, role, task, evidence, schema):
@@ -248,7 +248,7 @@ def authorized_calculations(ctx, specs):
     return problems
 
 
-async def attempt(ctx, prefix, num, base_path, source, common, plan, references, records, prev):
+async def attempt(ctx, prefix, num, base_path, source, common, plan, references, records, prev, base_build):
     key = f"{prefix}/attempt_{num}"
     result: dict[str, Any] = {"attempt": num, "accepted": False, "issues": [], "reviews": []}
     sources = {ref["source_id"] for ref in references}
@@ -283,6 +283,11 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
         ctx.save(f"{key}/verification/compile.json", build)
         if not build["ok"]:
             problems.append(f"Gate D: {build['error']}")
+        else:
+            geometry = compare_page_geometry(base_build, build)
+            result["geometry_check"] = geometry
+            if geometry["status"] in {"changed", "uncomparable"}:
+                problems.append(f"Gate D: {geometry['detail']}")
     if not problems:
         replay = await compute(ctx, key, plan["calculations"], "reproduction")
         for initial, repeated in zip(records, replay):
@@ -296,6 +301,7 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
             raise RuntimeError("Candidate source changed during compilation or computation.")
         independent = {"contract": common["contract"], "candidate_sha256": digest, "entry": ctx.entry, "accepted": source,
                        "candidate": source_bundle(tree), "references": references, "compilation": build,
+                       "geometry_check": result["geometry_check"],
                        "computations": {"initial": records, "reproduced": replay}, "structural_metrics":
                        {"before": before, "after": after}}
         ctx.mark(verification="independent reviews A–E")
@@ -464,13 +470,19 @@ async def run_workflow(ctx):
                 obstacles.append("Repeated failed strategy has no new mathematical evidence.")
         decision["obstructions"].extend(obstacles)
         if plan["action"] == "construct" and not obstacles:
+            base_build = build
+            if pin["version"]:
+                if previous.get("version") != pin["version"]:
+                    raise RuntimeError("Cannot locate the pinned accepted version's compilation evidence.")
+                acceptance = local_path(ctx.root, previous["pdf"]).parents[1]
+                base_build = json.loads((acceptance / "verification/compile.json").read_text(encoding="utf-8"))
             initial = await compute(ctx, prefix, plan["calculations"], "initial")
             feedback = None
             max_attempts = 2 if ctx.config["verification"]["auto_repair"] else 1
             for num in range(1, max_attempts + 1):
                 result = await attempt(ctx, prefix, num, base_path, accepted,
                                        {**common, "research_syntheses": rounds[-1]}, plan, references,
-                                       initial, feedback)
+                                       initial, feedback, base_build)
                 decision["attempts"].append(f"{prefix}/attempt_{num}/verification/decision.json")
                 decision["obstructions"].extend(result["issues"])
                 decision["rationale"] = result["rationale"]
