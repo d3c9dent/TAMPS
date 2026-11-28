@@ -74,10 +74,10 @@ class Context:
     def _fingerprint(self, value):
         return hashlib.sha256(encoded(value).encode()).hexdigest()
 
-    async def call(self, key, role, instruction, payload, schema):
+    async def call(self, key, role, instruction, payload, schema, *, retries=None):
         self.check()
         fingerprint = self._fingerprint([role, instruction, payload, schema, self.config["models"][role]])
-        retry = self.config["runtime"]["retries"]
+        retry = self.config["runtime"]["retries"] if retries is None else retries
         for number in range(retry + 1):
             self.check()
             attempt, cached = self.store.take(key, fingerprint, role)
@@ -169,7 +169,7 @@ class Context:
 
 def tools_preflight(ctx):
     from .manuscript import compile_project
-    from .computations import run_calculation
+    from .computations import available_tools, run_calculation
 
     folder = ctx.root / "logs" / "preflight"
     folder.mkdir(parents=True, exist_ok=True)
@@ -184,7 +184,15 @@ def tools_preflight(ctx):
         evidence = run_calculation({"adapter":"python","code":"print(19 * 23)"}, folder / "arithmetic")
     if not build["ok"] or (evidence and (not evidence["ok"] or evidence["result"].strip() != "437")):
         raise RuntimeError(f"Local preflight failed. TeX: {build.get('error')}; calculation: {evidence.get('error')}")
-    result = {"compilation":build,"calculation":evidence,"available_executables":tools}
+    installed = available_tools()
+    result = {"compilation":build,"calculation":evidence,"available_executables":tools,"adapters":installed}
+    if "sympy" in ctx.config["tools"]["allowed_adapters"] and installed["sympy"]:
+        symbolic = run_calculation({"adapter":"sympy","code":
+            "from sympy import symbols, expand\nx = symbols('x')\nprint(expand((x+1)**2 - x**2 - 2*x - 1))"},
+            folder / "symbolic")
+        if not symbolic["ok"] or symbolic["result"].strip() != "0":
+            raise RuntimeError(f"SymPy preflight failed: {symbolic['error']}")
+        result["symbolic"] = symbolic
     ctx.save("logs/preflight/tools.json", result)
     return result
 

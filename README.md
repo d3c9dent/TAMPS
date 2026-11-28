@@ -1,0 +1,98 @@
+# TAMPS — Tang’s Autonomous Mathematical Proof Simplification Harness
+
+**Discover simpler proofs. Verify rigorously. Iterate autonomously.**
+
+An autonomous multi-agent harness for mathematical proof discovery, simplification, verification, and iterative LaTeX manuscript optimization.
+
+TAMPS imports a mathematical paper, freezes its theorem contract and asks three researchers to look for simpler arguments. It edits and compiles an isolated candidate. Two fresh reviewers reconstruct the mathematics before the director can promote a revision. You can leave a foreground run unattended, inspect the evidence in another terminal and recover from its durable checkpoints.
+
+## Installation
+
+Use Python 3.10 or later on Linux or macOS. Install a TeX Live or MacTeX distribution providing pdfLaTeX and any packages and bibliography tools your paper uses. Install Bubblewrap on Linux and enable unprivileged user namespaces. On macOS the build uses the system Seatbelt sandbox. Native research requires a signed-in Codex CLI with the supported app-server protocol. The release wheel and source archive also work offline with the Python dependencies installed locally.
+
+```sh
+cd TAMPS
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[symbolic]'
+codex login status
+tamps doctor
+```
+
+The ordinary doctor lists local tools. To spend model tokens testing all seven roles, their isolation, concurrent execution and a real sandboxed TeX build, run `tamps doctor --live`. Each research launch performs a preflight before transmitting manuscript text.
+
+## Quick start
+
+```sh
+tamps run examples/telescoping/main.tex --name telescoping
+tamps history telescoping
+tamps inspect telescoping
+tamps export telescoping --output ./telescoping-export
+```
+
+The public example begins with a theorem that depends on two endpoint-reindexing lemmas. The empty-sum case belongs to the protected claim. An acceptable replacement must still prove that case. A simpler dependency graph can justify a longer exposition. The example directory also contains a short invalid argument and a longer single-identity derivation.
+
+For your own paper, run `tamps init ./my-paper.tex`, edit the resulting project’s `tamps.yaml` if desired, and run `tamps start my-paper`. The entry file and its statically reachable local dependencies are imported. For dynamic inputs, local classes or supplementary materials, use `--source-root ./paper` on a dedicated manuscript directory. Set `TAMPS_HOME` to an external private directory if it would otherwise fall inside that explicit source root. Raw manuscripts, model exchanges and service logs belong in the private project store.
+
+## Research protocol
+
+```mermaid
+flowchart TD
+    I[Original TeX tree] --> F[Compile original and freeze contract]
+    F --> R1[Round 1 · A, B and C explore independently]
+    R1 --> R2[Barrier · Round 2 cross-examination]
+    R2 --> R3[Barrier · Round 3 synthesis]
+    R3 --> M[MAIN selects a strategy and literature policy]
+    M -->|references needed| L[Primary source retrieval and applicability check]
+    L --> D[Derivation and optional sandboxed calculations]
+    M -->|internal argument| D
+    D --> C[Apply exact source edits and compile]
+    C --> V[Two fresh reviewers reconstruct the proof]
+    V --> J[MAIN accepts, repairs or rejects]
+    J -->|repair| D
+    J --> A[Checkpoint accepted version and remaining obstacles]
+    A -->|continue| R1
+    A -->|eligible| E[Independent final review and MAIN decision]
+```
+
+Agent A works on alternative proofs. B follows identities, parameters and dependencies. C searches for counterexamples, endpoint failures and lost quantitative information. Each complete round has three independent native calls. Each completed round’s evidence becomes input to the next. Durable role-specific histories span cycles. A reviewer receives a new session, the frozen contract, the accepted and proposed sources, source records, computation evidence and structural comparisons.
+
+The candidate must pass five gates covering contract preservation, proof correctness, computational reproduction, manuscript integrity and substantive simplification. A failed candidate stays in the audit trail. A targeted repair starts a new attempt and repeats verification. MAIN records a mathematical explanation for every disposition. The default convergence rule requires two consecutive completed cycles without substantive improvement, examination of remaining routes, independent final reviews and MAIN’s final decision. Resource exhaustion has a separate status.
+
+## Working with a project
+
+```sh
+tamps status my-paper
+tamps watch my-paper
+tamps pause my-paper
+tamps resume my-paper
+tamps compare my-paper --from 0 --to 1
+tamps export my-paper --output ./private-export
+tamps stop my-paper
+```
+
+Version 0 is the imported manuscript. Use `resume` after an interruption or recoverable runtime blocker. Use `stop` for a terminal user decision. An explicit `restore` reinstates the saved database checkpoint after validating the referenced manuscript trees. Close all other project clients before restoring. A recovery copy preserves the prior database. Exports include the source, available verified PDF, contract, cycle evidence, decisions, dependency and complexity comparison, computation records, invocation receipts and a readable report.
+
+## Settings and interfaces
+
+The package ships its complete default `tamps.yaml`. Pass a partial YAML file using `--config` on import or edit the project copy before a run. Mathematical safeguards and the three-by-three discussion protocol are required. Individual roles support a model and reasoning setting. Literature policy defaults to `auto`; `always` and `never` are available. Python and SymPy work locally when installed. The adapter registry also supports SageMath, opt-in Mathematica and Lean. Symbolic and numerical receipts retain the input, actual output and replay evidence.
+
+- [Configuration reference](docs/configuration.md)
+- [Runtime, costs and native protocol](docs/runtime.md)
+- [Mathematical workflow and review gates](docs/protocol.md)
+- [Supported manuscript and calculation formats](docs/manuscripts.md)
+- [Architecture and TANGO inspection](ARCHITECTURE.md)
+- [Engineering report and public example evidence](docs/ENGINEERING_REPORT.md)
+- [Release and publication procedure](docs/release.md)
+
+## Scientific interpretation and limits
+
+The application records independent AI assessments. A model can miss a quantifier or accept an invalid argument. A successful compilation checks the TeX artifact. CAS and numerical replays establish only the computation described in their receipts. Inspect the frozen mathematical contract and review arguments before relying on a research result.
+
+The structural dependency graph uses explicit LaTeX environments and references. Semantic reviewers examine implicit dependencies and quantitative strength. Available model context limits how much of a large paper fits in an invocation. The v0.1.0 literature adapter fetches original arXiv HTML and can defer an externally dependent proof when the required original statement is unavailable. Convergence concerns the attempted methods and the current contract.
+
+## Privacy, contribution and citation
+
+Manuscript text is transmitted to the configured authenticated Codex provider for research and review. The project store and exports contain private material. Select a directory with appropriate access controls. The native backend uses isolated, text-only roles and the host executes only restricted mathematical and TeX jobs. See [SECURITY.md](SECURITY.md).
+
+Development and testing instructions are in [CONTRIBUTING.md](CONTRIBUTING.md). Cite **TAMPS contributors, TAMPS — Tang’s Autonomous Mathematical Proof Simplification Harness, v0.1.0** using [CITATION.cff](CITATION.cff). Independently authored TAMPS source is distributed under the [MIT License](LICENSE).

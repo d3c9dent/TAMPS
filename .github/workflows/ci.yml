@@ -1,0 +1,71 @@
+name: Test, check and build TAMPS
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e '.[dev,symbolic]'
+      - run: python -m pytest -q tests/test_backend.py tests/test_store.py tests/test_cli.py tests/test_workflow.py tests/test_audit_run.py
+      - run: python -m ruff check src tests scripts
+      - run: python -m mypy src/tamps
+      - run: python scripts/check_publication.py
+
+  tool-integration:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y bubblewrap texlive-latex-base texlive-latex-recommended texlive-xetex texlive-luatex texlive-bibtex-extra biber poppler-utils
+      - run: python -m pip install -e '.[dev,symbolic]'
+      - run: python -m pytest -q -rs
+      - name: Require a working sandboxed local build and calculation
+        run: |
+          python - <<'PY'
+          import tempfile
+          from pathlib import Path
+          from types import SimpleNamespace
+          from tamps.config import load_config
+          from tamps.runtime import tools_preflight
+          from tamps.store import write_json
+          with tempfile.TemporaryDirectory() as d:
+              root = Path(d)
+              tools_preflight(SimpleNamespace(root=root, config=load_config(), save=lambda p,v: write_json(root/p,v)))
+          PY
+
+  package-and-audit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build twine pip-audit
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: python -m venv /tmp/tamps-check
+      - run: /tmp/tamps-check/bin/pip install dist/*.whl
+      - run: /tmp/tamps-check/bin/tamps doctor
+      - run: /tmp/tamps-check/bin/pip freeze --exclude-editable | sed '/^tamps[ =@]/Id' > /tmp/runtime-deps.txt
+      - run: python -m pip_audit --no-deps --disable-pip -r /tmp/runtime-deps.txt
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: tamps-distributions
+          path: dist/

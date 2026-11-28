@@ -28,7 +28,7 @@ def project_path(name: str) -> Path:
 
 def initialize(entry: Path, *, source_root=None, config=None, name=None):
     from .manuscript import import_project
-    load_config(config)
+    settings = load_config(config)
     label = name or entry.stem
     if not re.fullmatch(r"[\w.-]+", label) or label in {".", ".."}:
         raise ValueError("Use --name to supply a project name using letters, numbers, dots, underscores or hyphens")
@@ -45,6 +45,8 @@ def initialize(entry: Path, *, source_root=None, config=None, name=None):
             (stage / folder).mkdir(mode=0o700)
         with contextlib.closing(Store(stage, create=True)) as store:
             store.initialize(entry_path)
+            display = settings["project"]["name"]
+            store.mark(project_name=label if display == "tamps-project" else display)
             store.snapshot()
         os.rename(stage, root)
     return root
