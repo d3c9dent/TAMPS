@@ -68,7 +68,9 @@ def measure(root: Path) -> dict:
             if hashlib.sha256(payload).hexdigest() != receipt["payload_sha256"]:
                 raise ValueError("Model input data differs from the invocation fingerprint")
             group["hashed_initial_payload_bytes"] += len(payload)
-            group["additional_source_bytes"] += receipt.get("full_source_bytes", 0)
+            group["additional_source_bytes"] += (receipt.get("source_retrieval") or {}).get("bytes", 0)
+            if receipt.get("source_retrieval"):
+                group["full_source_retrievals"] += 1
             for key, value in data.items():
                 fields[key] += len(wire(value, compact))
         state = json.loads(db.execute("SELECT body FROM meta WHERE id=1").fetchone()[0])
