@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e '.[dev,symbolic]'
-      - run: python -m pytest -q tests/test_backend.py tests/test_store.py tests/test_cli.py tests/test_workflow.py tests/test_audit_run.py
+      - run: python -m pytest -q tests/test_backend.py tests/test_store.py tests/test_cli.py tests/test_workflow.py tests/test_audit_run.py tests/test_efficiency.py tests/test_release_validation.py
       - run: python -m ruff check src tests scripts
       - run: python -m mypy src/tamps
       - run: python scripts/check_publication.py
@@ -53,12 +53,17 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install build twine pip-audit
-      - run: python -m build
-      - run: python -m twine check dist/*
+      - run: python -m pip install 'setuptools>=77' wheel build twine pip-audit
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: python scripts/build_release.py --output dist
+      - if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: python -m build
+      - run: python -m twine check --strict dist/*.whl dist/*.tar.gz
       - run: python -m venv /tmp/tamps-check
       - run: /tmp/tamps-check/bin/pip install dist/*.whl
       - run: /tmp/tamps-check/bin/tamps doctor
