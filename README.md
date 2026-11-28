@@ -42,6 +42,10 @@ The public research benchmark studies the forced backward-Euler heat equation on
 
 The benchmark compares this proof with a physical-space energy argument. Each candidate must account for the coefficients of both the initial energy and the forcing, including the factors of one half. A correct leading idea can still fail a quantitative or typesetting review. The mathematical evaluation records accepted and rejected attempts separately. [Benchmark and proofs](docs/heat-benchmark.md) · [Reproduce the native experiment](docs/reproduce-validation.md)
 
+On the first compiled v0.1.0 proposal both reviewers reconstructed a physical-space polarization identity. It replaced three auxiliary lemmas with a direct proof, reduced explicit dependency depth from three to zero and changed the proof-token count from 931 to 862. Both manuscripts occupied two pages. A 10.42 pt line overflow blocked promotion of that proposal. The benchmark includes its exact source and review outcome.
+
+The nine first-cycle discussion calls on this heat problem consumed 159,517 reported tokens and 223,497 bytes of initial input data on v0.1.0. The v0.2.0 development run used 157,882 tokens and 222,651 bytes for the same nine roles and rounds. Both used the same model and reasoning level. The development run also received an explicit research question, and the generated responses differed. On a separate fixed transcript from the telescoping control, replay reduced the size of the measured context fields from 250,181 to 139,474 bytes. That comparison isolates serialization and context selection. Provider usage includes instructions, schemas, and responses in addition to those fields. [Measurement method](docs/efficiency.md)
+
 Version 0.2.0 keeps a section index and a version-bound mathematical memory for each private project. The first research round sees the entire current source. In later rounds the harness can project out explicitly marked, unrelated auxiliary proof bodies while keeping theorem statements, the frozen contract and complete cross-round responses. A researcher can request the full accepted and original sources inside the same native session. Independent reviewers receive the complete candidate and accepted manuscripts.
 
 ## Research protocol
@@ -93,11 +97,12 @@ The package ships its complete default `tamps.yaml`. Pass a partial YAML file us
 - [Supported manuscript and calculation formats](docs/manuscripts.md)
 - [Architecture and TANGO inspection](ARCHITECTURE.md)
 - [v0.1.0 engineering report and control examples](docs/ENGINEERING_REPORT.md)
+- [Process interruption and recovery tests](docs/reliability-v02.md)
 - [Release and publication procedure](docs/release.md)
 
 ## Scientific interpretation and limits
 
-The application records independent AI assessments. A model can miss a quantifier or accept an invalid argument. A successful compilation checks the TeX artifact. CAS and numerical replays establish only the computation described in their receipts. Inspect the frozen mathematical contract and review arguments before relying on a research result.
+Independent AI mathematical review does not constitute formal machine-checked proof verification. A model can miss a quantifier or accept an invalid argument. A successful compilation checks the TeX artifact. CAS and numerical replays establish only the computation described in their receipts. Inspect the frozen mathematical contract and review arguments before relying on a research result.
 
 The structural dependency graph uses explicit LaTeX environments and references. Semantic reviewers examine implicit dependencies and quantitative strength. Available model context limits how much of a large paper fits in an invocation. The literature adapter reads original arXiv HTML. If it finds no accessible article and has public search terms, it searches Crossref journal and book records and can read numbered sections of supported Springer Nature articles. External results require an exact passage in retrieved full text. Unavailable statements remain unresolved. Convergence concerns the attempted methods and the current contract.
 
