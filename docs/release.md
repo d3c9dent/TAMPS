@@ -14,6 +14,8 @@ python -m twine check dist/*
 git archive --format=zip --prefix=TAMPS-v0.1.0/ -o dist/TAMPS-v0.1.0-source.zip v0.1.0
 ```
 
+The complete tagged local release can also be reproduced using `python scripts/build_release.py --output ../TAMPS-release` in a clean checkout with setuptools, wheel, build and twine installed. It validates both distributions and writes SHA256SUMS.
+
 The tag-triggered Actions workflow validates the package and saves its distributions as workflow artifacts. Deployment to a public package index is a separate owner decision.
 
 ## Name checks and owner-authorized GitHub publication

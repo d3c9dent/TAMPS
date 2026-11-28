@@ -19,7 +19,7 @@ codex login status
 tamps doctor
 ```
 
-The ordinary doctor lists local tools. To spend model tokens testing all seven roles, their isolation, concurrent execution and a real sandboxed TeX build, run `tamps doctor --live`. Each research launch performs a preflight before transmitting manuscript text.
+For the dependency versions used in the local validation, add `-c configs/constraints-tested.txt` to the pip install command. The ordinary doctor lists local tools. To spend model tokens testing all seven roles, their isolation, concurrent execution and a real sandboxed TeX build, run `tamps doctor --live`. Each research launch performs a preflight before transmitting manuscript text.
 
 ## Quick start
 
