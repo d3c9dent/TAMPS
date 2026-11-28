@@ -141,6 +141,12 @@ class Context:
         finally:
             self.pending.discard(worker)
 
+    def prior_version(self, digest, task):
+        # Exclude this same promotion when replaying a crash between commit and finish_cycle.
+        row = self.store.db.execute("SELECT version FROM versions WHERE digest=? AND task!=? "
+                                    "ORDER BY version DESC LIMIT 1", (digest, task)).fetchone()
+        return row[0] if row else None
+
     def commit(self, key, tree, decision):
         self.check()
         version = self.store.accept(key, tree, decision)

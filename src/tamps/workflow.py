@@ -229,6 +229,12 @@ def review_problems(review, protected, source_ids):
     return problems
 
 
+def has_new_evidence(text):
+    return text.lower().strip().rstrip(".").strip() not in {
+        "", "none", "n/a", "no", "no new information", "no new evidence",
+    }
+
+
 def authorized_calculations(ctx, specs):
     settings = ctx.config["mathematics"]
     allowed = set(ctx.config.get("tools", {}).get("allowed_adapters", ["python", "sympy", "sage", "lean"]))
@@ -269,6 +275,9 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
         if tree_hash(tree) != digest:
             raise RuntimeError("Candidate tree differs from its persisted digest.")
         result["candidate_sha256"] = digest
+        earlier = ctx.prior_version(digest, key)
+        if earlier is not None:
+            result["earlier_accepted_version"] = earlier
         build_path = ctx.root / key / "build"
         build = await ctx.step(f"{key}/compile", lambda: compile_checked(tree, ctx.entry, build_path))
         ctx.save(f"{key}/verification/compile.json", build)
@@ -301,11 +310,22 @@ async def attempt(ctx, prefix, num, base_path, source, common, plan, references,
         result.update(reviews=reviews, pdf=f"{key}/build/manuscript.pdf", pages=build["pages"], metrics=after,
                       computations=replay, references=references)
     ctx.mark(verification="MAIN disposition")
-    judgment = await ask(ctx, f"{key}/judgment", "MAIN",
-                         "Decide accept, repair or reject. Acceptance requires all independent gates, a "
-                         "complete derivation and a concrete mathematical simplification. Identify exactly "
-                         "which proof mechanisms changed. For a repair prescribe mathematically targeted changes.",
-                         {"plan": plan, "draft": draft, "findings": result}, p.JUDGMENT)
+    judgment_task = ("Decide accept, repair or reject. Acceptance requires all independent gates, a "
+                     "complete derivation and a concrete mathematical simplification. Identify exactly "
+                     "which proof mechanisms changed. For a repair prescribe mathematically targeted changes.")
+    restoring = "earlier_accepted_version" in result
+    if restoring:
+        judgment_task += (
+            " This candidate exactly reproduces an earlier accepted source tree. Identify the new mathematical "
+            "information that warrants reinstating it, and justify its benefit over the current accepted "
+            "proof. If either is missing, reject or prescribe a targeted mathematical repair."
+        )
+    judgment = await ask(ctx, f"{key}/judgment", "MAIN", judgment_task, {"plan": plan, "draft": draft,
+                         "findings": result}, p.RETURN_JUDGMENT if restoring else p.JUDGMENT)
+    if restoring and judgment["action"] == "accept" and not all(
+        has_new_evidence(judgment[field]) for field in ("new_mathematical_information", "reason_to_reinstate")
+    ):
+        problems.append("Gate E: an exact earlier version lacks new mathematical evidence or a reason to reinstate it.")
     result["judgment"] = judgment
     result["rationale"] = judgment["rationale"]
     if judgment["action"] == "accept" and judgment["rationale"].strip() and not problems and result["reviews"]:
@@ -440,8 +460,7 @@ async def run_workflow(ctx):
         obstacles = authorized_calculations(ctx, plan["calculations"])
         strategy = " ".join(plan["strategy"].lower().split())
         if any(not c["accepted"] and " ".join(c["strategy"].lower().split()) == strategy for c in cycles):
-            evidence = plan["new_information"].lower().strip().rstrip(".").strip()
-            if evidence in {"", "none", "n/a", "no", "no new information", "no new evidence"}:
+            if not has_new_evidence(plan["new_information"]):
                 obstacles.append("Repeated failed strategy has no new mathematical evidence.")
         decision["obstructions"].extend(obstacles)
         if plan["action"] == "construct" and not obstacles:

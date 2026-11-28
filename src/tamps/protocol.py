@@ -55,6 +55,7 @@ REVIEW = obj(A=VERDICT, B=VERDICT, C=VERDICT, D=VERDICT, E=VERDICT,
              protected_results=seq(CONTRACT_CHECK), reconstruction=TEXT, new_source_ids=STRINGS,
              before=COMPLEXITY, after=COMPLEXITY, issues=STRINGS)
 JUDGMENT = obj(action=choice("accept", "repair", "reject"), rationale=TEXT, targeted_changes=STRINGS)
+RETURN_JUDGMENT = obj(**JUDGMENT["properties"], new_mathematical_information=TEXT, reason_to_reinstate=TEXT)
 ASSESS = obj(action=choice("continue", "converge", "blocked"), rationale=TEXT,
              remaining_structures=STRINGS, unexplored_approaches=STRINGS, obstructions=STRINGS)
 FINAL_REVIEW = obj(accepted_proof_valid=BOOL, contract_complete_and_preserved=BOOL, convergence_justified=BOOL,

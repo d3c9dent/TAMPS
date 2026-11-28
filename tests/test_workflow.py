@@ -469,3 +469,38 @@ def test_one_failed_discussant_retries_all_roles_in_one_cohort(setup):
     selected = json.loads(ctx.store.db.execute("SELECT members FROM round_seals WHERE key='cycle/r1'").fetchone()[0])
     assert set(superseded) == set(selected)
     assert not set(superseded.values()) & set(selected.values())
+
+
+@pytest.mark.parametrize(("evidence", "should_accept"), [("None.", False), ("A newly verified dependency.", True)])
+def test_reinstating_exact_source_needs_new_information_and_justification(setup, evidence, should_accept):
+    # Script both favorable reviews to isolate the separate historical-repetition guard.
+    ctx = setup()
+    ctx.config["convergence"]["max_cycles"] = 2
+    invoke = ctx.backend.invoke
+    async def reversal(role, instruction, payload, schema):
+        cycle_two = ctx.backend.current_cycle == 2
+        if schema == p.CANDIDATE and cycle_two:
+            source = payload["accepted"]["main.tex"]
+            answer = {**fixture_value(schema), "edits": [
+                {"path": "main.tex", "before": source, "after": EXAMPLE.read_text()}]}
+        elif schema == p.RETURN_JUDGMENT:
+            assert payload["findings"]["earlier_accepted_version"] == 0
+            answer = {**fixture_value(schema), "action": "accept", "new_mathematical_information": evidence,
+                      "reason_to_reinstate": "Use the earlier pair of indexed identities in a verified dependency."}
+        elif schema == p.REVIEW and cycle_two:
+            answer = {**fixture_value(schema), "protected_results": [
+                {"id": "thm:sum", "passed": True, "comparison": "The original exact identity is present."}]}
+        else:
+            answer, receipt = await invoke(role, instruction, payload, schema)
+            if schema == p.PLAN and ctx.backend.current_cycle == 2:
+                answer.update(action="construct", strategy="Restore the exact earlier source.")
+            return answer, receipt
+        return answer, {"session_id": uuid.uuid4().hex, "tokens": 1, "usage": {}}
+    ctx.backend.invoke = reversal
+    assert run(ctx) == "BUDGET_EXHAUSTED"
+    assert ctx.cycles[1]["accepted"] is should_accept
+    if should_accept:
+        assert (ctx.accepted / "main.tex").read_text() == EXAMPLE.read_text()
+    else:
+        assert ctx.version == 1 and VALID in (ctx.accepted / "main.tex").read_text()
+        assert any("Gate E: an exact earlier version" in issue for issue in ctx.cycles[1]["obstructions"])
