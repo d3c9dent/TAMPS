@@ -75,7 +75,13 @@ def comparison(store, first, second):
         else:
             first_change = store.db.execute("SELECT decision FROM versions WHERE version=1").fetchone()
             evidence, side = (json.loads(first_change[0]) if first_change else {}), "before"
-        assessments.append([r[side] for r in evidence.get("reviews", []) if side in r])
+        side_assessments = []
+        for review in evidence.get("reviews", []):
+            if side in review:
+                axes = review[side]
+                counts = {axis: len(items) for axis, items in axes.items() if isinstance(items, list)}
+                side_assessments.append({**axes, "counts": counts})
+        assessments.append(side_assessments)
     return {"from":first, "to":second, "original_metrics":metrics(sources[0], pages[0]),
             "revised_metrics":metrics(sources[1], pages[1]), "original_reviewer_assessments":assessments[0],
             "revised_reviewer_assessments":assessments[1], "decision":new["decision"]}

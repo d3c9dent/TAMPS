@@ -48,7 +48,8 @@ CANDIDATE = obj(status=choice("complete", "incomplete"), derivation=TEXT, missin
                 new_source_ids=STRINGS, edits=seq(obj(path=TEXT, before=TEXT, after=TEXT)))
 VERDICT = obj(passed=BOOL, evidence=TEXT)
 CONTRACT_CHECK = obj(id=TEXT, passed=BOOL, comparison=TEXT)
-COMPLEXITY = obj(technical_mechanisms=STRINGS, independent_estimates=STRINGS, auxiliary_parameters=STRINGS,
+COMPLEXITY = obj(nontrivial_auxiliary_lemmas=STRINGS, technical_mechanisms=STRINGS,
+                 independent_estimates=STRINGS, auxiliary_parameters=STRINGS,
                  repeated_arguments=STRINGS, unresolved_assumptions=STRINGS, external_dependencies=STRINGS,
                  readability=TEXT, quantitative_strength=TEXT)
 REVIEW = obj(A=VERDICT, B=VERDICT, C=VERDICT, D=VERDICT, E=VERDICT,
