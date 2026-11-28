@@ -5,6 +5,7 @@ import contextlib
 import fcntl
 import hashlib
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -105,6 +106,8 @@ class Store:
         self.db.execute("PRAGMA synchronous=FULL")
         if create:
             self.db.executescript(SQL)
+        # Additive migration for projects created before durable discussion barriers.
+        self.db.execute("CREATE TABLE IF NOT EXISTS round_seals (key TEXT PRIMARY KEY, members TEXT NOT NULL)")
 
     def close(self):
         self.db.close()
@@ -193,6 +196,66 @@ class Store:
             self.db.execute("INSERT INTO attempts(id,key,role,started) VALUES(?,?,?,?)", (attempt,key,role,time.time()))
             self.event("dispatch", key=key, role=role, attempt=attempt)
             return attempt, None
+
+    def _round_winners(self, keys):
+        if len(keys) != 3 or len(set(keys)) != 3:
+            raise ValueError("A discussion barrier requires three unique task keys")
+        rows = self.db.execute(
+            "SELECT t.key,t.state,t.generation,a.role,a.session_id,a.started,a.ended,a.receipt "
+            "FROM tasks t JOIN attempts a ON a.id=t.generation WHERE t.key IN (?,?,?)", keys
+        ).fetchall()
+        if len(rows) != 3 or any(row["state"] != "done" for row in rows):
+            return None
+        if {row["role"] for row in rows} != {"A", "B", "C"}:
+            raise RuntimeError("Discussion members do not cover the three research roles")
+        sessions = {row["session_id"] for row in rows}
+        if len(sessions) != 3 or None in sessions:
+            raise RuntimeError("Discussion members lack distinct session IDs")
+        starts, ends = [], []
+        for row in rows:
+            receipt = json.loads(row["receipt"])
+            if receipt.get("backend") == "native_codex":
+                start, end = receipt.get("turn_started_at"), receipt.get("turn_finished_at")
+            else:
+                start, end = row["started"], row["ended"]
+            if not all(type(t) in (int, float) and math.isfinite(t) for t in (start, end)):
+                raise RuntimeError("Discussion member lacks valid turn timing evidence")
+            starts.append(start)
+            ends.append(end)
+        if max(starts) >= min(ends):
+            return None
+        return {row["key"]: row["generation"] for row in rows}
+
+    def _record_seal(self, round_key, winners):
+        prior = self.db.execute("SELECT members FROM round_seals WHERE key=?", (round_key,)).fetchone()
+        if prior:
+            if winners is None or json.loads(prior[0]) != winners:
+                raise RuntimeError(f"Discussion barrier changed after sealing: {round_key}")
+        elif winners is not None:
+            self.db.execute("INSERT INTO round_seals VALUES(?,?)", (round_key, encoded(winners)))
+            self.event("discussion_round_sealed", key=round_key, members=winners)
+        return winners is not None
+
+    def prepare_round(self, round_key, keys):
+        """Restore a complete concurrent cohort or retire all partial canonical members."""
+        with self.tx():
+            self.guard()
+            if self._record_seal(round_key, self._round_winners(keys)):
+                return True
+            old = self.db.execute(
+                "SELECT key,generation FROM tasks WHERE key IN (?,?,?) AND state!='superseded'", keys
+            ).fetchall()
+            if old:
+                self.db.execute("UPDATE tasks SET state='superseded' WHERE key IN (?,?,?)", keys)
+                self.event("discussion_round_superseded", key=round_key,
+                           members={row["key"]: row["generation"] for row in old})
+            return False
+
+    def seal_round(self, round_key, keys):
+        with self.tx():
+            self.guard()
+            if not self._record_seal(round_key, self._round_winners(keys)):
+                raise RuntimeError(f"The three discussion turns did not overlap in {round_key}")
 
     def complete(self, key, attempt, result, receipt, tokens=0, cost=0):
         with self.tx():

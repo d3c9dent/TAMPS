@@ -362,3 +362,110 @@ def test_optional_computation_policies_require_authorized_purpose(setup):
     assert workflow.authorized_calculations(ctx, [{"adapter": "python", "purpose": "counterexample_search"}])
     assert not workflow.authorized_calculations(ctx, [{"adapter": "python", "purpose": "exact_arithmetic"}])
     assert workflow.authorized_calculations(ctx, [{"adapter": "mathematica", "purpose": "exact_arithmetic"}])
+
+
+def _crash_with_one_round_two_response(root):
+    """A separate director exits without unwinding or allowing its sibling tasks to finish."""
+    import os
+    from tamps.store import director_lock
+
+    async def dispatch():
+        with director_lock(root):
+            store = Store(root)
+            store.start(True)
+            backend = PaperFixture()
+            invoke = backend.invoke
+            async def hang(role, instruction, payload, schema):
+                if schema == p.EXAMINATION and role != "A":
+                    await asyncio.Event().wait()
+                return await invoke(role, instruction, payload, schema)
+            backend.invoke = hang
+            ctx = Context(store, load_config(), backend)
+            job = asyncio.create_task(workflow.discussion(ctx, "cycle", {}, {}, 1))
+            while not job.done():
+                rows = dict(store.db.execute("SELECT key,state FROM tasks WHERE key LIKE 'cycle/r2/%'"))
+                if rows == {"cycle/r2/A": "done", "cycle/r2/B": "running", "cycle/r2/C": "running"}:
+                    os._exit(79)
+                await asyncio.sleep(0.005)
+            await job
+
+    asyncio.run(dispatch())
+
+
+def test_real_process_crash_restores_sealed_round_and_restarts_all_partial_members(setup):
+    import multiprocessing
+    from tamps.store import director_lock
+
+    ctx = setup()
+    crash = multiprocessing.get_context("spawn").Process(target=_crash_with_one_round_two_response, args=(ctx.root,))
+    crash.start()
+    try:
+        crash.join(timeout=20)
+        assert crash.exitcode == 79
+    finally:
+        if crash.is_alive():
+            crash.kill()
+            crash.join()
+        crash.close()
+
+    first = dict(ctx.store.db.execute("SELECT key,generation FROM tasks WHERE key LIKE 'cycle/r1/%'"))
+    old_attempt = ctx.store.db.execute("SELECT generation FROM tasks WHERE key='cycle/r2/A'").fetchone()[0]
+    assert len(first) == 3
+    with director_lock(ctx.root):
+        ctx.store.start(True)
+        replies = asyncio.run(workflow.discussion(ctx, "cycle", {}, {}, 1))
+    assert dict(ctx.store.db.execute("SELECT key,generation FROM tasks WHERE key LIKE 'cycle/r1/%'")) == first
+    assert len(replies) == 3
+    assert [s for _, _, s in ctx.backend.calls] == [p.EXAMINATION] * 3 + [p.SYNTHESIS] * 3
+    second = ctx.store.db.execute("SELECT members FROM round_seals WHERE key='cycle/r2'").fetchone()[0]
+    assert old_attempt not in json.loads(second).values()
+    assert (ctx.root / f"logs/invocations/{old_attempt}/response.json").is_file()
+    attempts = ctx.store.db.execute("SELECT role,COUNT(*) FROM attempts WHERE key LIKE 'cycle/r2/%' GROUP BY role")
+    assert dict(attempts) == {"A": 2, "B": 2, "C": 2}
+    assert ctx.store.status()["usage"]["tokens"] == 10
+    assert all(recorded["prior_rounds"] == replies[:2] for _, recorded, s in ctx.backend.calls if s == p.SYNTHESIS)
+
+
+def test_provider_skew_retries_the_entire_cohort_and_restores_unsealed_complete_round(setup):
+    ctx = setup()
+    invoke = ctx.backend.invoke
+    counts = {"A": 0, "B": 0, "C": 0}
+    async def skewed(role, instruction, payload, schema):
+        value, receipt = await invoke(role, instruction, payload, schema)
+        counts[role] += 1
+        # All subprocess lifetimes intersect. These declared native turns do not intersect on
+        # the first dispatch; a local scheduling timestamp alone would incorrectly accept it.
+        start = float("ABC".index(role) * 3) if schema == p.EXPLORATION and counts[role] == 1 else 20.0
+        receipt.update(backend="native_codex", turn_started_at=start, turn_finished_at=start + 1)
+        return value, receipt
+    ctx.backend.invoke = skewed
+    rounds = asyncio.run(workflow.discussion(ctx, "cycle", {}, {}, 1))
+    assert counts == {"A": 4, "B": 4, "C": 4}
+    assert ctx.store.status()["usage"]["tokens"] == 12
+    # Simulate an older complete overlapping round or a crash immediately before its seal transaction.
+    ctx.store.db.execute("DELETE FROM round_seals WHERE key='cycle/r3'")
+    assert asyncio.run(workflow.discussion(ctx, "cycle", {}, {}, 1)) == rounds
+    assert counts == {"A": 4, "B": 4, "C": 4}
+    assert ctx.store.db.execute("SELECT COUNT(*) FROM round_seals").fetchone()[0] == 3
+
+
+def test_one_failed_discussant_retries_all_roles_in_one_cohort(setup):
+    ctx = setup()
+    invoke = ctx.backend.invoke
+    seen = {"A": 0, "B": 0, "C": 0}
+    async def transient(role, instruction, payload, schema):
+        if schema == p.EXPLORATION:
+            seen[role] += 1
+            if role == "C" and seen[role] == 1:
+                await asyncio.sleep(0.025)
+                raise ValueError("Test-only transient provider failure")
+        return await invoke(role, instruction, payload, schema)
+    ctx.backend.invoke = transient
+    asyncio.run(workflow.discussion(ctx, "cycle", {}, {}, 1))
+    assert seen == {"A": 2, "B": 2, "C": 2}
+    assert ctx.store.status()["usage"]["tokens"] == 11
+    superseded = json.loads(ctx.store.db.execute(
+        "SELECT detail FROM events WHERE kind='discussion_round_superseded'").fetchone()[0])["members"]
+    selected = json.loads(ctx.store.db.execute("SELECT members FROM round_seals WHERE key='cycle/r1'").fetchone()[0])
+    assert set(superseded) == set(selected)
+    assert not set(superseded.values()) & set(selected.values())

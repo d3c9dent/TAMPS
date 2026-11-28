@@ -8,7 +8,9 @@ A suspected original mathematical error triggers two independent examinations of
 
 Each cycle pins a particular accepted version. The director dispatches three distinct executions for each of three rounds. A proposes alternative proofs, B analyzes structure and C challenges the arguments. Round one explores the same mathematical problem independently. Round two examines all three first-round answers. Round three receives all six preceding answers and develops a replacement proof or a precise account of what remains open. Every role receives its own previous cycles' synthesis and the common research history.
 
-At each barrier TAMPS waits for all three completed executions and checks their provider session IDs. A failure or pause cancels outstanding calls. A restart reuses completed work. Model responses and receipts have separate durable records.
+At each barrier TAMPS checks three distinct provider sessions and a common interval in their recorded turn lifetimes. The native backend measures these intervals locally from turn submission through completion. They include provider admission latency. SQLite seals the three winning attempt IDs together before the next round begins.
+
+A restart restores a sealed round without invoking its agents again. If all three overlapping responses reached SQLite just before a crash, recovery can seal and reuse them. A partial round restarts all three participants with the original round inputs. A failed member or disjoint turn lifetimes can trigger a whole-round retry within the configured retry and budget policy. Superseded attempts retain their private transcripts, receipts and recorded usage. Only the winning responses enter the next round.
 
 MAIN selects a strategy after examining the nine responses. It records mathematical obstructions, whether literature is needed, and any proposed computations. A previously failed strategy with the same normalized name requires new evidence. MAIN also evaluates substantive overlap among differently worded proposals. A selects an explicit proof after receiving the research direction and admissible evidence, then submits literal source edits to the director.
 

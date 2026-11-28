@@ -13,7 +13,7 @@ from . import literature
 from . import protocol as p
 from .computations import run_calculation
 from .manuscript import apply_edits, compile_project, metrics, source_bundle
-from .store import tree_hash
+from .store import Interrupted, tree_hash
 
 
 async def ask(ctx, key, role, task, evidence, schema):
@@ -97,11 +97,35 @@ def recent_history(cycles):
     return [{k: cycle[k] for k in fields if k in cycle} for cycle in cycles]
 
 
+async def run_round(ctx, key, requests):
+    """One retry unit is one concurrent discussion round; all receipts remain billable."""
+    keys = [request[0] for request in requests]
+    retry = ctx.config["runtime"]["retries"]
+    if any(ctx.config["resources"][k] is not None for k in ("max_tokens", "max_cost")):
+        retry = 0
+    for number in range(retry + 1):
+        ctx.check()
+        sealed = ctx.store.prepare_round(key, keys)
+        try:
+            # Sealed calls validate their input fingerprints and return the persisted results.
+            answers = await concurrent(ctx.call(*request, retries=0) for request in requests)
+            ctx.store.seal_round(key, keys)
+            return answers
+        except Interrupted:
+            raise
+        except RuntimeError:
+            if sealed or number == retry:
+                raise
+            await asyncio.sleep(min(2 ** number, 8))
+    raise AssertionError("Unreachable round retry state")
+
+
 async def discussion(ctx, prefix, base, common, n):
     rounds: list[dict] = []
     for index, (instructions, schema) in enumerate(p.ROUND, 1):
         ctx.mark(phase="discussion", cycle=n, discussion_round=index)
-        jobs = []
+        requests = []
+        key = f"{prefix}/r{index}"
         for role, role_task in p.ROLE.items():
             # The durable own-role transcript carries mathematical continuity across fresh executions.
             memory = []
@@ -109,10 +133,10 @@ async def discussion(ctx, prefix, base, common, n):
                 fn = ctx.root / f"iterations/cycle_{previous['cycle']:04}/discussion/round_03/{role}.json"
                 if fn.is_file():
                     memory.append(json.loads(fn.read_text(encoding="utf-8")))
-            jobs.append(ask(ctx, f"{prefix}/r{index}/{role}", role, role_task + " " + instructions,
-                            {**common, "accepted": base, "prior_rounds": list(rounds), "own_prior_cycles": memory},
-                            schema))
-        answers = dict(zip(p.ROLE, await concurrent(jobs)))
+            task = p.BOUNDARY + "\n\n" + role_task + " " + instructions
+            evidence = {**common, "accepted": base, "prior_rounds": list(rounds), "own_prior_cycles": memory}
+            requests.append((f"{key}/{role}", role, task, evidence, schema))
+        answers = dict(zip(p.ROLE, await run_round(ctx, key, requests)))
         independent_sessions(ctx, [f"{prefix}/r{j}/{role}" for j in range(1, index + 1) for role in p.ROLE])
         for role, answer in answers.items():
             ctx.save(f"{prefix}/discussion/round_{index:02}/{role}.json", answer)
