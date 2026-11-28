@@ -1,0 +1,58 @@
+project:
+  name: tamps-project
+  language: en
+research:
+  mode: deep
+  discussion_agents: 3
+  discussion_rounds: 3
+  parallel_execution: true
+literature:
+  policy: auto
+  verify_original_sources: true
+mathematics:
+  analytic_derivation: true
+  symbolic_computation: true
+  counterexample_search: true
+  numerical_experiments: true
+  preserve_theorem_contract: true
+verification:
+  independent_reviewers: 2
+  require_contract_check: true
+  require_proof_review: true
+  require_compilation: true
+  require_computational_reproduction: true
+  auto_repair: true
+  auto_rollback: true
+convergence:
+  authority: main_agent
+  stagnation_cycles: 2
+  final_independent_review: true
+  max_cycles: null
+resources:
+  max_runtime: null
+  max_tokens: null
+  max_cost: null
+runtime:
+  backend: native_codex
+  persistent_state: true
+  auto_checkpoint: true
+  crash_recovery: true
+  codex_executable: codex
+  agent_timeout_seconds: 360
+  retries: 1
+  input_usd_per_million: null
+  output_usd_per_million: null
+models:
+  MAIN: {model: null, reasoning: low}
+  A: {model: null, reasoning: low}
+  B: {model: null, reasoning: low}
+  C: {model: null, reasoning: low}
+  REVIEW_1: {model: null, reasoning: low}
+  REVIEW_2: {model: null, reasoning: low}
+  LITERATURE: {model: null, reasoning: low}
+security:
+  allow_shell_escape: false
+  publish_manuscripts: false
+  isolate_candidate_workspaces: true
+tools:
+  allowed_adapters: [python, sympy, sage, lean]
