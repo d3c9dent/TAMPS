@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import __version__
+
 import asyncio
 import contextlib
 import hashlib
@@ -264,6 +266,18 @@ async def _close(process: asyncio.subprocess.Process) -> None:
             await process.wait()
 
 
+SOURCE_REQUEST = "TAMPS_REQUEST_COMPLETE_MANUSCRIPTS"
+SOURCE_INSTRUCTION = (
+    " If complete original or accepted TeX is needed, return the exact string " + SOURCE_REQUEST +
+    " in a free top-level text field in the requested schema. This requests one additional in-session "
+    "turn with the complete texts; it is not a mathematical response. Never infer a missing dependency."
+)
+
+
+def requests_sources(answer):
+    return isinstance(answer, dict) and any(v == SOURCE_REQUEST for v in answer.values())
+
+
 class NativeBackend:
     """Each call opens a new process, server, ephemeral thread and model turn."""
 
@@ -276,8 +290,11 @@ class NativeBackend:
     async def invoke(
         self, role: str, instruction: str, payload: dict, schema: dict
     ) -> tuple[dict, dict]:
+        return await self.invoke_with_context(role, instruction, payload, schema)
+
+    async def invoke_with_context(self, role, instruction, payload, schema, *, sources=None, reasoning=None):
         options = self.config["models"][role]
-        model, effort = options.get("model"), options.get("reasoning")
+        model, effort = options.get("model"), reasoning if reasoning is not None else options.get("reasoning")
         runtime = self.config["runtime"]
         executable = shutil.which(runtime.get("codex_executable", "codex"))
         if not executable:
@@ -301,7 +318,7 @@ class NativeBackend:
             rpc = _RPC(process)
             try:
                 answer = await asyncio.wait_for(
-                    self._turn(rpc, str(Path(folder).resolve()), role, instruction, packet, schema, receipt),
+                    self._turn(rpc, str(Path(folder).resolve()), role, instruction, packet, schema, receipt, sources),
                     timeout=runtime.get("agent_timeout_seconds", 300),
                 )
                 response = json.loads(answer)
@@ -334,10 +351,10 @@ class NativeBackend:
 
     @staticmethod
     async def _turn(
-        rpc: _RPC, cwd: str, role: str, instruction: str, packet: bytes, schema: dict, receipt: dict,
+        rpc: _RPC, cwd: str, role: str, instruction: str, packet: bytes, schema: dict, receipt: dict, sources=None,
     ) -> str:
         await rpc.request("initialize", {
-            "clientInfo": {"name": "tamps", "version": "0.1.0"},
+            "clientInfo": {"name": "tamps", "version": __version__},
             "capabilities": {"experimentalApi": True},
         })
         model, effort = receipt["requested_model"], receipt["requested_reasoning"]
@@ -357,13 +374,23 @@ class NativeBackend:
         await _inventory(rpc, sid)
         receipt["mcp_capabilities"] = 0
         receipt["turn_started_at"] = time.time()
-        turn = await rpc.request("turn/start", {
-            "threadId": sid, "environments": [], "model": model or session["model"],
-            "effort": effort, "input": [{"type": "text", "text": packet.decode()}],
-            "outputSchema": schema,
-        })
-        receipt["turn_id"] = turn["turn"]["id"]
-        answer = await _answer(rpc, receipt)
+        turn_options = {"threadId": sid, "environments": [], "model": model or session["model"],
+                        "effort": effort, "outputSchema": schema}
+        for turn_number in range(2):
+            turn = await rpc.request("turn/start", {**turn_options, "input": [{"type": "text", "text": packet.decode()}]})
+            receipt["turn_id"] = turn["turn"]["id"]
+            answer = await _answer(rpc, receipt)
+            if not requests_sources(json.loads(answer)):
+                break
+            if sources is None or turn_number:
+                raise BackendError("Full-source request cannot be fulfilled again in this session.")
+            packet = _json(sources)
+            receipt["source_retrieval"] = {"request_turn_id": receipt["turn_id"], "sha256": _digest(packet),
+                                           "bytes": len(packet), "first_turn_tokens": receipt["tokens"]}
+            # Codex reports cumulative thread usage. Require a fresh measurement after the retrieval.
+            receipt["tokens"] = None
+        if "source_retrieval" in receipt and receipt["tokens"] < receipt["source_retrieval"]["first_turn_tokens"]:
+            raise BackendError("Incomplete cumulative native usage after source retrieval.")
         receipt["turn_finished_at"] = time.time()
         return answer
 

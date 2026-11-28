@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import __version__
+
 import hashlib
 import json
 import re
@@ -105,7 +107,7 @@ class ResearchRedirect(HTTPRedirectHandler):
 
 def _get(url: str, limit: int) -> bytes:
     _route(url)
-    request = Request(url, headers={"User-Agent": "TAMPS/0.1.0 mathematical-literature-client"})
+    request = Request(url, headers={"User-Agent": f"TAMPS/{__version__} mathematical-literature-client"})
     with build_opener(ResearchRedirect(url)).open(request, timeout=15) as response:
         data = response.read(limit + 1)
     if len(data) > limit:

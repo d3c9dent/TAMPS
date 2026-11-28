@@ -24,4 +24,4 @@ def test_cli_import_status_history_compare_export(tmp_path, monkeypatch,capsys):
 
 def test_cli_version_and_diagnostics(capsys):
     assert main(["doctor"]) == 0
-    assert json.loads(capsys.readouterr().out)["version"] == "0.1.0"
+    assert json.loads(capsys.readouterr().out)["version"] == "0.2.0"

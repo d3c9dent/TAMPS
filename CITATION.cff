@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Please cite the version of TAMPS used in your research."
 title: "TAMPS — Tang’s Autonomous Mathematical Proof Simplification Harness"
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-11-28
 authors:
   - name: "TAMPS contributors"

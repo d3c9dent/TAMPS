@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tamps"
-version = "0.1.0"
+version = "0.2.0"
 description = "An autonomous multi-agent harness for mathematical proof discovery, simplification, verification, and iterative LaTeX manuscript optimization."
 readme = "README.md"
 requires-python = ">=3.10"

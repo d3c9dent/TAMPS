@@ -97,4 +97,4 @@ The structural dependency graph uses explicit LaTeX environments and references.
 
 Manuscript text is transmitted to the configured authenticated Codex provider for research and review. The project store and exports contain private material. Select a directory with appropriate access controls. The native backend uses isolated, text-only roles and the host executes only restricted mathematical and TeX jobs. See [SECURITY.md](SECURITY.md).
 
-Development and testing instructions are in [CONTRIBUTING.md](CONTRIBUTING.md). Cite **TAMPS contributors, TAMPS — Tang’s Autonomous Mathematical Proof Simplification Harness, v0.1.0** using [CITATION.cff](CITATION.cff). Independently authored TAMPS source is distributed under the [MIT License](LICENSE).
+Development and testing instructions are in [CONTRIBUTING.md](CONTRIBUTING.md). Cite **TAMPS contributors, TAMPS — Tang’s Autonomous Mathematical Proof Simplification Harness, v0.2.0** using [CITATION.cff](CITATION.cff). Independently authored TAMPS source is distributed under the [MIT License](LICENSE).

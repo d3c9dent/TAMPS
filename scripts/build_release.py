@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = "v0.1.0"
+TAG = "v0.2.0"
 
 
 def run(*args, cwd=ROOT, env=None):
