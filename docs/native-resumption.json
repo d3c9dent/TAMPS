@@ -1,0 +1,116 @@
+{
+  "accepted_candidate_review_count": 10,
+  "accepted_versions": [
+    {
+      "pdf_sha256": "4d6ac797eccfb8a8b9a49d14705a0d8aa81cd30e04246b83ce8dfbdab0989c82",
+      "source_sha256": "94ddf0ced3857abfcfa1e7db2ef6775c03fa9446f924b59b14fbdb39d530cf98",
+      "version": 0
+    },
+    {
+      "pdf_sha256": "b1ece586b884cde8ee2a57b981e6ab2ecc6f25fbed51d88a03c36f8cad2475e8",
+      "source_sha256": "6485c1a711cba61272511af8a399a651814fb255bcdd14f649d7c80e16777d37",
+      "version": 1
+    },
+    {
+      "pdf_sha256": "735e37de5dca3dd304fe4dfdf98a8178cb231fff9d3c44b16e93db033bb12763",
+      "source_sha256": "b5ed254048961d1ed4942a49e14ecfe1732f050f4e88aab6f9627ae24f7e8b28",
+      "version": 2
+    },
+    {
+      "pdf_sha256": "de0f8d90bd12498263c5fc041b511b85f907c1f0d7e849e2958f620974585249",
+      "source_sha256": "4cb6946ef518c667acd695ba2f86a8293041ac3d2c8dc1a8c1cda0eb2ecd3baf",
+      "version": 3
+    },
+    {
+      "pdf_sha256": "6ca10a3bdbd9b496ce8a3f2d270c798c1a89b215615ff19920ba0d9975450a82",
+      "source_sha256": "8468e83fdc70bfa504df59113ebc8536543f20af8d0f7b010b78f5827cc7ee11",
+      "version": 4
+    },
+    {
+      "pdf_sha256": "d658cd3d59a6cbe194b5e2445514c35fde41dae7a9e471f0d395b041fb5f741c",
+      "source_sha256": "8039bc1e7889db71704245231cefd86c680f0dd7e3e8fcfff75573f5a750c10c",
+      "version": 5
+    }
+  ],
+  "accounted_tokens": 1729027,
+  "calculation_records_checked": 0,
+  "complete_cycles": [
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        13.47,
+        13.899,
+        18.07
+      ],
+      "cycle": 1,
+      "responses": 9
+    },
+    {
+      "accepted": false,
+      "common_turn_lifetime_seconds": [
+        15.708,
+        17.89,
+        19.951
+      ],
+      "cycle": 2,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        18.154,
+        20.719,
+        20.362
+      ],
+      "cycle": 3,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        19.486,
+        18.725,
+        19.945
+      ],
+      "cycle": 4,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        17.024,
+        19.008,
+        18.728
+      ],
+      "cycle": 5,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        16.36,
+        16.529,
+        18.311
+      ],
+      "cycle": 6,
+      "responses": 9
+    }
+  ],
+  "completed_native_invocations": 112,
+  "completed_native_tokens": 1729027,
+  "disposition": "BUDGET_EXHAUSTED",
+  "distinct_native_sessions": 112,
+  "end_to_end_demonstrated": true,
+  "final_review_count": 0,
+  "format_version": 1,
+  "native_role_counts": {
+    "A": 28,
+    "B": 20,
+    "C": 20,
+    "LITERATURE": 2,
+    "MAIN": 23,
+    "REVIEW_1": 10,
+    "REVIEW_2": 9
+  },
+  "total_attempts_including_tools": 152
+}

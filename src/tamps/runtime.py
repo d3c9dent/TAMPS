@@ -46,6 +46,8 @@ class Context:
 
     def mark(self, **fields):
         self.check()
+        if "phase" in fields:
+            fields["stage"] = fields["phase"]
         self.store.mark(**fields)
 
     def check(self):
@@ -171,7 +173,7 @@ class Context:
             if control:
                 status = control
                 report = {"reason":"User control request", "status":status}
-            self.store._update(status=status, report=report, heartbeat=time.time())
+            self.store._update(status=status, stage=status.lower(), report=report, heartbeat=time.time())
             self.store.event("disposition", status=status, report=report)
         self.save("final/termination.json", {"status":status, "report":report})
         self.store.snapshot()
@@ -218,7 +220,7 @@ async def drive(root: Path, *, resume=False, backend=None, protocol=None, prefli
         async def operate():
             store.check_integrity()
             if preflight:
-                ctx.mark(stage="preflight", objective="Verify local tooling and independently callable models")
+                ctx.mark(phase="preflight", objective="Verify local tooling and independently callable models")
                 await ctx.step("preflight/tools", lambda: tools_preflight(ctx))
                 models = await preflight_models(ctx)
                 ctx.save("logs/preflight/models.json", models)

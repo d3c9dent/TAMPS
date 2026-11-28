@@ -1,0 +1,61 @@
+{
+  "accepted_candidate_review_count": 0,
+  "accepted_versions": [
+    {
+      "pdf_sha256": "a6e10fd131108875ebd776b5bbdfb0692beeecfc2ad762e27763ed8e6bd4693b",
+      "source_sha256": "4f66b37e7cb4f3c006c745bdf874b44697f9723c05dc100ba287ee936aa6837f",
+      "version": 0
+    }
+  ],
+  "accounted_tokens": 563979,
+  "calculation_records_checked": 0,
+  "complete_cycles": [
+    {
+      "accepted": false,
+      "common_turn_lifetime_seconds": [
+        9.377,
+        9.919,
+        8.987
+      ],
+      "cycle": 1,
+      "responses": 9
+    },
+    {
+      "accepted": false,
+      "common_turn_lifetime_seconds": [
+        9.786,
+        9.373,
+        8.989
+      ],
+      "cycle": 2,
+      "responses": 9
+    },
+    {
+      "accepted": false,
+      "common_turn_lifetime_seconds": [
+        9.309,
+        9.874,
+        10.643
+      ],
+      "cycle": 3,
+      "responses": 9
+    }
+  ],
+  "completed_native_invocations": 57,
+  "completed_native_tokens": 563979,
+  "disposition": "CONVERGED",
+  "distinct_native_sessions": 57,
+  "end_to_end_demonstrated": false,
+  "final_review_count": 4,
+  "format_version": 1,
+  "native_role_counts": {
+    "A": 12,
+    "B": 11,
+    "C": 11,
+    "LITERATURE": 2,
+    "MAIN": 12,
+    "REVIEW_1": 5,
+    "REVIEW_2": 4
+  },
+  "total_attempts_including_tools": 63
+}
