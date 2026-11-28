@@ -12,6 +12,7 @@ from .store import write_json
 _SECTION = re.compile(r"(?=\\(?:part|chapter|section|subsection)\*?(?:\[|\{)|\\begin\{(?:theorem|proposition|lemma|corollary)\})")
 _LABEL = re.compile(r"\\label\s*\{([^{}]+)\}")
 _REF = re.compile(r"\\(?:ref|eqref|[cC]ref|autoref)\*?\s*\{([^{}]+)\}")
+_REF_COMMAND = re.compile(r"\\[a-z@]*ref[a-z@]*\b", re.I)
 _PROOF = re.compile(r"\\end\{(?P<env>theorem|proposition|lemma|corollary)\}(?P<gap>\s*)"
                    r"\\begin\{proof\}(?P<body>.*?)\\end\{proof\}", re.S)
 # A proof with local definitions, labels, inputs, counters, or theorem-like declarations
@@ -33,7 +34,8 @@ def summarize_section(source: str) -> dict:
         claim_ids = _LABEL.findall(source[:proof.start()])
         if len(claim_ids) == 1 and not _EFFECT.search(proof["body"]):
             removable.append({"claim": claim_ids[0], "start": proof.start("body"), "end": proof.end("body")})
-    return {"labels": labels, "references": refs, "proofs": removable}
+    opaque_references = any(_REF.match(source, command.start()) is None for command in _REF_COMMAND.finditer(source))
+    return {"labels": labels, "references": refs, "opaque_references": opaque_references, "proofs": removable}
 
 
 def index_sources(root, sources, previous=None) -> dict:
@@ -55,7 +57,7 @@ def index_sources(root, sources, previous=None) -> dict:
                 try:
                     cached = json.loads(path.read_text(encoding="utf-8"))
                     checksum = digest(json.dumps([sha, cached["analysis"]], sort_keys=True))
-                    if checksum == cached["checksum"]:
+                    if checksum == cached["checksum"] and "opaque_references" in cached["analysis"]:
                         facts = cached["analysis"]
                 except (ValueError, KeyError, TypeError):
                     # Rebuild a damaged or older cache record from the authoritative source.
@@ -105,8 +107,16 @@ def select_discussion(sources, index, contract, previous_rounds) -> tuple[dict, 
         return sources, []
     owners = index["owners"]
     claims = {c["id"]: c for c in contract["results"]}
+    if any(section.get("opaque_references", True) or any(ref not in owners for ref in section["references"])
+           for section in index["sections"].values()):
+        return sources, []
     # Dynamic or foreign dependencies cannot safely be reconstructed from labels.
-    aliases = {alias: key for key, c in claims.items() for alias in [key, *c["labels"]]}
+    aliases: dict[str, str] = {}
+    for key, claim in claims.items():
+        for alias in (key, *claim["labels"]):
+            if alias in aliases and aliases[alias] != key:
+                return sources, []
+            aliases[alias] = key
     if any(dep not in aliases for claim in claims.values() for dep in claim["dependencies"]):
         return sources, []
     discussed = json.dumps(previous_rounds, ensure_ascii=False)

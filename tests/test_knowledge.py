@@ -48,6 +48,21 @@ def test_unknown_contract_dependency_and_global_macro_default_to_complete(tmp_pa
         assert knowledge.select_discussion(sources,idx,{"results":claims},["thm:main"])[0] == sources
 
 
+@pytest.mark.parametrize("reference", [r"\vref{lem:spare}", r"\ref{\dynamic}", r"\ref{absent}",
+                                       r"\ref{lem:{nested}}"])
+def test_unresolved_manuscript_reference_preserves_complete_source(tmp_path, reference):
+    sources = {"paper.tex": SOURCE.replace("Use Lemma", reference + " and use Lemma")}
+    idx = knowledge.index_sources(tmp_path,sources)
+    assert knowledge.select_discussion(sources,idx,{"results":CLAIMS},["thm:main"]) == (sources, [])
+
+
+def test_ambiguous_contract_alias_preserves_complete_source(tmp_path):
+    sources = {"paper.tex":SOURCE}
+    idx = knowledge.index_sources(tmp_path,sources)
+    claims = [{**CLAIMS[0], "labels":["lem:applied", "lem:spare"]}, *CLAIMS[1:]]
+    assert knowledge.select_discussion(sources,idx,{"results":claims},["thm:main"]) == (sources, [])
+
+
 def test_invalidation_and_rebinding(tmp_path):
     sources = {"paper.tex":SOURCE}
     first = knowledge.index_sources(tmp_path,sources)
