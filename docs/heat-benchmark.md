@@ -1,0 +1,25 @@
+# Variable-step heat regularity benchmark
+
+The input is a self-contained public finite-dimensional parabolic analysis problem, written for TAMPS and licensed with the project. Its purpose is to test proof discovery on a regularity estimate with interacting space and time scales. It makes no priority claim for a new theorem. [Original source](../examples/heat-grid/main.tex)
+
+For periodic complex vectors on $M\ge2$ sites, let $L$ be the positive nearest-neighbour Laplacian with coefficient $\nu/h^2$, let $E$ be its quadratic form in the normalized spatial norm, and let $D_m$ be the backward difference on the positive step $\tau_m$. The equation is $D_m u+Lu^m=f^m$ with arbitrary initial vector and forcing. Set $F_n=\sum_{m\le n}\tau_m\|f^m\|^2$, starting at $m=1$.
+
+The protected theorem gives unique solvability, the exact evolution of the spatial mean and three bounds on every prefix:
+
+$$
+\begin{aligned}
+\max_{0\le m\le n}\sqrt{E(u^m)}&\le\sqrt{E(u^0)}+\sqrt{F_n/2},\\
+\|Lu\|_{\ell^2_\tau(1:n)}&\le\sqrt{E(u^0)/2}+\sqrt{F_n},\\
+\|Du\|_{\ell^2_\tau(1:n)}&\le\sqrt{E(u^0)/2}+2\sqrt{F_n}.
+\end{aligned}
+$$
+
+Here the space-time norm includes the normalized spatial square norm. The mesh length is arbitrary and positive. The diffusivity may vanish. The grid can have only two sites or zero time steps. The bounds are uniform in all these parameters and impose no step-ratio or mean-zero condition. In particular, an energy estimate that replaces $\sqrt{F_n/2}$ by $\sqrt{F_n}$ fails the contract.
+
+The original proof diagonalizes the spatial shifts, controls both orientations of products of scalar resolvents, proves a weighted temporal convolution inequality and estimates each forced scalar recurrence. Parseval and a triangle inequality recover the space-time bounds. Three named auxiliary lemmas give an explicit dependency path of depth three. TAMPS v0.1.0 counts 931 proof tokens. The typeset manuscript occupies two Letter pages. The intended challenge is to test a fundamentally different proof mechanism while retaining the data-specific constants. Manuscript length is a secondary observation.
+
+## Independent review in a live research cycle
+
+In the first v0.1.0 cycle the agents constructed a different proof by factoring the spatial Laplacian as a periodic difference followed by its adjoint. Polarization gave one exact balance for the node energy and the time norm of the difference $D_m u-Lu^m$. Combining that difference with the known sum $f^m=D_m u+Lu^m$ controlled both time norms with the prescribed constants.
+
+Both reviewers accepted the mathematical argument of the first candidate. A reviewer vetoed its layout after the final TeX pass reported a 10.42297 pt overfull line in the opening proof paragraph. The repair author supplied exact source edits but marked the draft incomplete while awaiting a new compile. The v0.1.0 director therefore retained the original version after cycle one. A separate two-pass build of those proposed edits produced two Letter pages without the overflow. The v0.2.0 author instructions distinguish mathematical draft completion from subsequent trusted compilation and verification.
