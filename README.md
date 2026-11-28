@@ -24,11 +24,13 @@ For the dependency versions used in the local validation, add `-c configs/constr
 ## Quick start
 
 ```sh
-tamps run examples/telescoping/main.tex --name telescoping
+tamps run examples/telescoping/main.tex --name telescoping --config configs/example-bounded.yaml
 tamps history telescoping
 tamps inspect telescoping
 tamps export telescoping --output ./telescoping-export
 ```
+
+This example configuration sets a three-cycle ceiling. One measured run used 804,171 reported tokens over 58 native sessions. Token use varies with the paper, model and number of repairs. The default configuration leaves cycle and token limits open.
 
 The public example begins with a theorem that depends on two endpoint-reindexing lemmas. The empty-sum case belongs to the protected claim. An acceptable replacement must still prove that case. A simpler dependency graph can justify a longer exposition. The example directory also contains a short invalid argument and a longer single-identity derivation.
 
