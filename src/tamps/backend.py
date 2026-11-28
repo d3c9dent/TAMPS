@@ -35,6 +35,19 @@ class BackendError(RuntimeError):
         self.receipt = receipt or {}
 
 
+def cancellation_receipt(error: asyncio.CancelledError) -> dict:
+    """Read a partial receipt, including across Python 3.10's Task cancellation wrapper."""
+    current: BaseException | None = error
+    seen: set[int] = set()
+    while isinstance(current, asyncio.CancelledError) and id(current) not in seen:
+        receipt = getattr(current, "receipt", None)
+        if isinstance(receipt, dict):
+            return receipt
+        seen.add(id(current))
+        current = current.__context__
+    return {}
+
+
 # Empty environments disable native environment access. Disabling features as well
 # keeps framework capabilities out of the tool inventory on the supported CLI.
 _DISABLED = (
