@@ -4,7 +4,7 @@
 
 An autonomous multi-agent harness for mathematical proof discovery, simplification, verification, and iterative LaTeX manuscript optimization.
 
-TAMPS imports a mathematical paper, freezes its theorem contract and asks three researchers to look for simpler arguments. It edits and compiles an isolated candidate. Two fresh reviewers reconstruct the mathematics before the director can promote a revision. You can leave a foreground run unattended, inspect the evidence in another terminal and recover from its durable checkpoints.
+A shorter manuscript can still require the same estimates. TAMPS looks for a change in the mathematics: a different proof, an identity that replaces several estimates, or an auxiliary lemma the main theorem no longer needs. It imports a mathematical paper, freezes its theorem contract and asks three researchers to look for such changes. It edits and compiles an isolated candidate. Two fresh reviewers reconstruct the mathematics before the director can promote a revision. You can leave a foreground run unattended, inspect the evidence in another terminal and recover from its durable checkpoints.
 
 ## Installation
 
@@ -35,6 +35,14 @@ This example configuration sets a three-cycle ceiling. One measured run used 804
 The public example begins with a theorem that depends on two endpoint-reindexing lemmas. The empty-sum case belongs to the protected claim. An acceptable replacement must still prove that case. A simpler dependency graph can justify a longer exposition. The example directory also contains a short invalid argument and a longer single-identity derivation.
 
 For your own paper, run `tamps init ./my-paper.tex`, edit the resulting project’s `tamps.yaml` if desired, and run `tamps start my-paper`. The entry file and its statically reachable local dependencies are imported. For dynamic inputs, local classes or supplementary materials, use `--source-root ./paper` on a dedicated manuscript directory. Set `TAMPS_HOME` to an external private directory if it would otherwise fall inside that explicit source root. Raw manuscripts, model exchanges and service logs belong in the private project store.
+
+## Analysis benchmark
+
+The public research benchmark studies the forced backward-Euler heat equation on a periodic grid with arbitrarily varying time steps. The original argument passes through row and column kernel estimates, a weighted convolution lemma and a scalar frequency estimate. The principal theorem controls spatial energy, the discrete Laplacian and the time derivative with explicit constants. Its scope includes complex data, nonzero means, zero diffusivity, two spatial nodes and empty time intervals.
+
+The benchmark compares this proof with a physical-space energy argument. Each candidate must account for the coefficients of both the initial energy and the forcing, including the factors of one half. A correct leading idea can still fail a quantitative or typesetting review. The mathematical evaluation records accepted and rejected attempts separately. [Benchmark and proofs](docs/heat-benchmark.md) · [Reproduce the native experiment](docs/reproduce-validation.md)
+
+Version 0.2.0 keeps a section index and a version-bound mathematical memory for each private project. The first research round sees the entire current source. In later rounds the harness can project out explicitly marked, unrelated auxiliary proof bodies while keeping theorem statements, the frozen contract and complete cross-round responses. A researcher can request the full accepted and original sources inside the same native session. Independent reviewers receive the complete candidate and accepted manuscripts.
 
 ## Research protocol
 
@@ -84,7 +92,7 @@ The package ships its complete default `tamps.yaml`. Pass a partial YAML file us
 - [Mathematical workflow and review gates](docs/protocol.md)
 - [Supported manuscript and calculation formats](docs/manuscripts.md)
 - [Architecture and TANGO inspection](ARCHITECTURE.md)
-- [Engineering report and public example evidence](docs/ENGINEERING_REPORT.md)
+- [v0.1.0 engineering report and control examples](docs/ENGINEERING_REPORT.md)
 - [Release and publication procedure](docs/release.md)
 
 ## Scientific interpretation and limits
