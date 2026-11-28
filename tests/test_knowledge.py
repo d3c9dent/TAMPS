@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tamps import backend, knowledge
+from tamps import backend, knowledge, protocol
 from tamps.config import load_config
 from tamps.runtime import Context
 from tamps.store import Store
@@ -131,6 +131,28 @@ def test_review_can_retrieve_original_even_with_entire_accepted_and_candidate(tm
         assert backend.SOURCE_REQUEST in peer.instruction and peer.reasoning == "high"
         with pytest.raises(ValueError,match="Unapproved"):
             asyncio.run(ctx.call("bad","A","Evaluate",payload,schema,reasoning="ultra"))
+
+
+@pytest.mark.parametrize(("schema","reply"), [
+    (protocol.REFERENCES, {"verified":[], "unresolved":[]}), (protocol.obj(), {}),
+    (protocol.obj(status=protocol.choice("")), {"status":""}),
+])
+def test_schemas_without_a_free_text_channel_receive_full_manuscripts(tmp_path,schema,reply):
+    class Peer:
+        async def invoke(self, role, instruction, payload, expected_schema):
+            assert expected_schema == schema and backend.SOURCE_REQUEST not in instruction
+            assert payload["complete_manuscripts"] == {"original":{"x.tex":"a"},"accepted":{"x.tex":"b"}}
+            return reply, {"session_id":"fresh", "tokens":10, "usage":{}}
+        async def invoke_with_context(self, *args, **kwargs):
+            pytest.fail("Schema cannot express the reserved manuscript request")
+    (tmp_path/"original").mkdir()
+    (tmp_path/"original/x.tex").write_text("a")
+    with contextlib.closing(Store(tmp_path,create=True)) as store:
+        store.initialize("x.tex")
+        store.start(False)
+        ctx = Context(store,load_config(),Peer())
+        ctx.source_library = {"original":{"x.tex":"a"},"accepted":{"x.tex":"b"}}
+        assert asyncio.run(ctx.call("reference-test","LITERATURE","Ground the quotation.",{},schema)) == reply
 
 
 def test_native_second_turn_is_same_session_and_operates_only_on_supplied_text(monkeypatch):

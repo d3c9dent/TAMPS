@@ -90,11 +90,14 @@ class Context:
         source_library = self.source_library
         if source_library and all(v in payload.values() for v in source_library.values()):
             source_library = None
-        if source_library and contextual:
-            instruction += SOURCE_INSTRUCTION
-        elif source_library:
-            # A backend lacking the bounded in-session retrieval protocol must receive complete evidence.
-            payload = {**payload, "complete_manuscripts": source_library}
+        if source_library:
+            can_request = any(field == {"type":"string"} for field in schema.get("properties", {}).values())
+            if contextual and can_request:
+                instruction += SOURCE_INSTRUCTION
+            else:
+                # A backend or role schema without a source-request channel receives the full texts up front.
+                payload = {**payload, "complete_manuscripts": source_library}
+                source_library = None
         if reasoning is not None and not contextual:
             raise ValueError("Backend cannot attest the allocated reasoning setting")
         options = self.config["models"][role]
