@@ -92,10 +92,14 @@ PLAN_TASK = (
     "specify what new information now makes it viable. Authorize literature only for a concrete mathematical or "
     "attribution need. Search terms must be public generic mathematical keywords. Give known arXiv IDs when "
     "available. Supply executable deterministic calculations only if they help, with stdout as result. "
-    "For a self-contained analytic proof use an empty calculations list. State concrete obstructions for deferral. "
+    "For a self-contained proof, an operator-requested or mathematically informative identity check may accompany the analytic derivation. Otherwise use an empty calculations list. State concrete obstructions for deferral. "
     "Use baseline_error only for an error in the original manuscript, specifying the claim and counterargument."
 )
 AUTHOR_TASK = (
+    "The status complete means the mathematical derivation is complete and the exact source edits are ready. "
+    "After your response the director applies the edits, compiles them and obtains fresh reviews. A pending "
+    "post-edit compilation or review is expected. Report its outcome only when an actual receipt exists. "
+    "For a layout repair supply reflowed edits against the current accepted source and let the director verify them. "
     "Construct the replacement proof in full, and supply exact LaTeX edits to the accepted source. The path and "
     "unique nonempty before string must occur in that source. Apply edits in order. Never change formatting to "
     "shrink the page count. Give the mathematical derivation and concrete conceptual benefit. List all newly "
