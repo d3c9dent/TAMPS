@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tamps"
+version = "0.2.0"
+description = "An autonomous multi-agent harness for mathematical proof discovery, simplification, verification, and iterative LaTeX manuscript optimization."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{name = "TAMPS contributors"}]
+dependencies = ["PyYAML>=6,<7", "jsonschema>=4.18,<5"]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: POSIX", "Topic :: Scientific/Engineering :: Mathematics"]
+
+[project.optional-dependencies]
+symbolic = ["sympy>=1.12,<2"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1", "mypy>=1.12,<2", "build>=1,<2", "twine>=6,<7", "types-PyYAML", "types-jsonschema"]
+
+[project.scripts]
+tamps = "tamps.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tamps = ["data/*.yaml", "data/*.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.10"
+check_untyped_defs = true
+ignore_missing_imports = true
+disable_error_code = ["import-untyped"]

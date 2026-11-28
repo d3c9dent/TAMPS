@@ -1,0 +1,63 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.05in]{geometry}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\En}{\mathcal E}
+\newcommand{\av}{\operatorname{av}}
+\title{Discrete heat regularity on an arbitrary time grid}
+\author{TAMPS public benchmark}
+\date{}
+\begin{document}
+\maketitle
+
+Backward Euler damps high spatial frequencies even when successive time steps have very different lengths. We estimate the spatial energy at each node and both terms of the discrete evolution equation in the weighted square norm of time. The constants distinguish the contribution of the initial gradient from that of the forcing.
+
+Fix an integer~$M\ge2$, a mesh length~$h>0$, and a diffusivity~$\nu\ge0$. On complex periodic vectors indexed by~$j\in\mathbb Z/M\mathbb Z$ use the norm $\|v\|^2=M^{-1}\sum_j|v_j|^2$ and the mean $\av v=M^{-1}\sum_j v_j$. Put
+\begin{equation*}
+ (Lv)_j=\frac{\nu}{h^2}(2v_j-v_{j-1}-v_{j+1}),\qquad
+ \En(v)=\frac{\nu}{Mh^2}\sum_j |v_{j+1}-v_j|^2\,.
+\end{equation*}
+Given an integer~$N\ge0$, steps~$\tau_1,\dots,\tau_N>0$, an initial vector~$u^0$, and vectors~$f^1,\dots,f^N$, the discrete heat equation is
+\begin{equation}\label{eq:evolution}
+ D_m u+Lu^m=f^m,\qquad D_m u=(u^m-u^{m-1})/\tau_m\quad(1\le m\le N)\,.
+\end{equation}
+Write $F_n=\sum_{m=1}^n\tau_m\|f^m\|^2$ and take empty sums to be zero.
+
+\begin{theorem}[Uniform grid estimates]\label{thm:heat}
+For all the data specified above, equation~\eqref{eq:evolution} has a unique solution. For every $0\le n\le N$,
+\begin{align*}
+ \av u^n&=\av u^0+\sum_{m=1}^n\tau_m\av f^m,\\
+ \max_{0\le m\le n}\sqrt{\En(u^m)}
+ &\le\sqrt{\En(u^0)}+\sqrt{F_n/2},\\
+ \left(\sum_{m=1}^n\tau_m\|Lu^m\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+\sqrt{F_n},\\
+ \left(\sum_{m=1}^n\tau_m\|D_m u\|^2\right)^{1/2}
+ &\le\sqrt{\En(u^0)/2}+2\sqrt{F_n}\,.
+\end{align*}
+These constants are independent of $M,h,\nu,N$ and all step ratios. No mean-zero condition is imposed. The estimates include $n=0$, $\nu=0$ and $M=2$.
+\end{theorem}
+\begin{proof}
+Let $(Gv)_j=v_{j+1}-v_j$. In the inner product $\langle v,w\rangle=M^{-1}\sum_j v_j\overline{w_j}$, periodic reindexing gives $(G^*w)_j=w_{j-1}-w_j$. Thus $L=(\nu/h^2)G^*G$ and $\langle Lv,v\rangle=\En(v)\ge0$. Since $\langle (I+\tau_m L)v,v\rangle\ge\|v\|^2$, the step matrix is injective and hence invertible in finite dimension. Solving $(I+\tau_m L)u^m=u^{m-1}+\tau_m f^m$ successively gives the unique solution. Since $G$ annihilates constants, $\av(Lv)=0$; averaging~\eqref{eq:evolution} and summing gives the mean identity.
+
+For any solution $v$ with forcing $g$, set $\delta_m=v^m-v^{m-1}$, $d_m=D_m v$ and $a_m=Lv^m$. Expanding $\En(v^m-\delta_m)$ gives
+\[
+ 2\operatorname{Re}\langle\delta_m,a_m\rangle
+ =\En(v^m)-\En(v^{m-1})+\En(\delta_m).
+\]
+This is the cross term in $\tau_m\|g^m\|^2=\tau_m\|d_m+a_m\|^2$. Summing through any $0\le r\le N$ therefore gives
+\begin{equation}\label{eq:balance}
+ \En(v^r)+\sum_{m=1}^r\bigl[\En(\delta_m)+\tau_m(\|d_m\|^2+\|a_m\|^2)\bigr]
+ =\En(v^0)+\sum_{m=1}^r\tau_m\|g^m\|^2.
+\end{equation}
+For $v=u$, the parallelogram identity gives $\|d_m\|^2+\|a_m\|^2=(\|f^m\|^2+\|d_m-a_m\|^2)/2$. Hence~\eqref{eq:balance} yields $\En(u^r)\le\En(u^0)+F_r/2$. For $r\le n$, taking square roots and using $F_r\le F_n$ gives the stated maximum bound.
+
+For the time estimates write $u=x+y$, where $x$ has initial value $u^0$ and zero forcing, and $y$ has zero initial value and forcing $f$. This decomposition follows from linearity and uniqueness. Fix $n$ and write $\|b\|_\tau^2=\sum_{m=1}^n\tau_m\|b^m\|^2$, with $(Dv)^m=D_m v$ and $(Lv)^m=Lv^m$. For $x$ the two time terms in~\eqref{eq:balance} are equal because $Dx=-Lx$. For $y$ the initial energy vanishes. Dropping the nonnegative terminal and increment energies in each case gives
+\[
+ 2\|Lx\|_\tau^2=2\|Dx\|_\tau^2\le\En(u^0),
+ \qquad \|Ly\|_\tau^2+\|Dy\|_\tau^2\le F_n.
+\]
+The triangle inequality thus bounds each of $\|Lu\|_\tau$ and $\|Du\|_\tau$ by $\sqrt{\En(u^0)/2}+\sqrt{F_n}$, which also implies the stated derivative estimate. No comparison of steps was used. The periodic reindexing counts both neighbors even at $M=2$, and at $\nu=0$ the update reduces to $D_m u=f^m$. Empty sums cover $n=0$; for $N=0$ the solution consists of $u^0$ alone.
+\end{proof}
+\end{document}

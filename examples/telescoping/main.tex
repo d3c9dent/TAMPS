@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\title{A finite sum of adjacent differences}
+\author{TAMPS public example}
+\date{}
+\begin{document}
+\maketitle
+\begin{lemma}\label{lem:left}
+For every integer $n\ge 1$ and real $a_0,\ldots,a_n$,
+$\sum_{k=1}^n a_{k-1}=a_0+\sum_{k=1}^{n-1}a_k$.
+\end{lemma}
+\begin{proof}
+Reindex the sum with $j=k-1$ and separate the term $j=0$.
+\end{proof}
+\begin{lemma}\label{lem:right}
+For every integer $n\ge 1$ and real $a_0,\ldots,a_n$,
+$\sum_{k=1}^n a_k=\sum_{k=1}^{n-1}a_k+a_n$.
+\end{lemma}
+\begin{proof}
+Separate the last term. If $n=1$ the first sum on the right is empty.
+\end{proof}
+\begin{theorem}\label{thm:sum}
+For every integer $n\ge 0$ and every real sequence $a_0,\ldots,a_n$,
+\[
+\sum_{k=1}^n (a_k-a_{k-1})=a_n-a_0,
+\]
+where an empty sum is zero.
+\end{theorem}
+\begin{proof}
+For $n=0$ both sides are zero. For $n\ge1$ distribute the sum
+over the difference and apply Lemmas~\ref{lem:left} and~\ref{lem:right}.
+The two sums from $1$ to $n-1$ are equal and subtract to zero.
+This leaves $a_n-a_0$ as asserted.
+\end{proof}
+\end{document}

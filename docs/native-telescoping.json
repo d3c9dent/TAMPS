@@ -1,0 +1,76 @@
+{
+  "accepted_candidate_review_count": 6,
+  "accepted_versions": [
+    {
+      "pdf_sha256": "4d6ac797eccfb8a8b9a49d14705a0d8aa81cd30e04246b83ce8dfbdab0989c82",
+      "source_sha256": "94ddf0ced3857abfcfa1e7db2ef6775c03fa9446f924b59b14fbdb39d530cf98",
+      "version": 0
+    },
+    {
+      "pdf_sha256": "f9531a577d46046b7e07df3c3426146f9d7947089fd95833d93c221f0481ee85",
+      "source_sha256": "6d425514d0062dff794f51049c45fd4e005a0ae2303c21987ddc8578ab9c2663",
+      "version": 1
+    },
+    {
+      "pdf_sha256": "55017dbdceb7c632e09d3ac5074a378cbe53f90a71c966306d754524d1dc4ab2",
+      "source_sha256": "104057e5a95efe77a927e2dac171592908163341fa716784012bdc22373b6e52",
+      "version": 2
+    },
+    {
+      "pdf_sha256": "035ceb004aace9643288840ff46ec6943257182c9bc83e357013cffc018d2f80",
+      "source_sha256": "c11f369725ae198ea4df9e2680745ccca3c97a57a5ac20aed8888387815c93cb",
+      "version": 3
+    }
+  ],
+  "accounted_tokens": 804171,
+  "calculation_records_checked": 0,
+  "complete_cycles": [
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        13.852,
+        13.517,
+        17.574
+      ],
+      "cycle": 1,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        16.863,
+        17.336,
+        19.878
+      ],
+      "cycle": 2,
+      "responses": 9
+    },
+    {
+      "accepted": true,
+      "common_turn_lifetime_seconds": [
+        18.67,
+        17.914,
+        20.177
+      ],
+      "cycle": 3,
+      "responses": 9
+    }
+  ],
+  "completed_native_invocations": 58,
+  "completed_native_tokens": 804171,
+  "disposition": "BUDGET_EXHAUSTED",
+  "distinct_native_sessions": 58,
+  "end_to_end_demonstrated": true,
+  "final_review_count": 0,
+  "format_version": 1,
+  "native_role_counts": {
+    "A": 14,
+    "B": 10,
+    "C": 10,
+    "LITERATURE": 1,
+    "MAIN": 12,
+    "REVIEW_1": 6,
+    "REVIEW_2": 5
+  },
+  "total_attempts_including_tools": 76
+}
