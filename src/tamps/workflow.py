@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import tempfile
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -204,17 +204,25 @@ async def compute(ctx, prefix, specs, phase):
 
 def prepare_tree(base: Path, target: Path, edits: list[dict]) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
+    # This private path belongs to this one serialized attempt. A SIGKILL
+    # can leave a partial edit there before the candidate directory is renamed.
+    stage = target.parent / ".tamps-assembly"
     try:
-        with tempfile.TemporaryDirectory(dir=target.parent) as temp:
-            tree = Path(temp) / "source"
+        if stage.exists():
+            shutil.rmtree(stage)
+        stage.mkdir(mode=0o700)
+        try:
+            tree = stage / "source"
             apply_edits(base, tree, edits)
             if source_bundle(base) == source_bundle(tree):
                 raise ValueError("The candidate leaves all source text unchanged.")
             if target.exists():
-                if source_bundle(tree) != source_bundle(target):
+                if tree_hash(tree) != tree_hash(target):
                     raise ValueError("The replayed candidate differs from its persisted source.")
             else:
                 os.rename(tree, target)
+        finally:
+            shutil.rmtree(stage)
     except (ValueError, OSError, RuntimeError) as exc:
         return {"ok": False, "error": str(exc)}
     return {"ok": True, "error": ""}

@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import stat
 import subprocess
 import sys
@@ -13,21 +12,7 @@ import tempfile
 import time
 
 _MAX_OUTPUT = 2 * 1024 * 1024
-# Runs before the OS sandbox starts. No user source or environment is evaluated.
-_LIMIT_EXEC = """
-import os, resource, sys
-for kind, cap in [(resource.RLIMIT_CORE,0), (resource.RLIMIT_NOFILE,128),
-                  (resource.RLIMIT_FSIZE,64<<20), (resource.RLIMIT_CPU,90)]:
-    old=resource.getrlimit(kind)[1]
-    cap=cap if old==resource.RLIM_INFINITY else min(old,cap)
-    resource.setrlimit(kind,(cap,cap))
-if sys.platform.startswith('linux'):
-    resource.setrlimit(resource.RLIMIT_AS,(2<<30,2<<30))
-    old=resource.getrlimit(resource.RLIMIT_NPROC)[1]
-    limit=min(128,old) if old!=resource.RLIM_INFINITY else 128
-    resource.setrlimit(resource.RLIMIT_NPROC,(limit,limit))
-os.execv(sys.argv[1],sys.argv[1:])
-"""
+_GUARD = Path(__file__).with_name("_tool_guard.py")
 
 
 def regular_bytes(path: Path, limit: int) -> bytes:
@@ -130,8 +115,8 @@ def execute(argv: list[str], cwd: Path, timeout: float = 60, extra_env: dict | N
                'LANG': 'C', 'LC_ALL': 'C', 'TZ': 'UTC', 'OPENBLAS_NUM_THREADS': '1',
                'OMP_NUM_THREADS': '1', **(extra_env or {})}
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-            process = subprocess.Popen([sys.executable, '-I', '-S', '-c', _LIMIT_EXEC, *command],
-                                       cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=stdout,
+            process = subprocess.Popen([sys.executable, '-I', '-S', str(_GUARD), *command],
+                                       cwd=work, env=env, stdin=subprocess.PIPE, stdout=stdout,
                                        stderr=stderr, start_new_session=True)
             try:
                 process.wait(timeout)
@@ -139,10 +124,8 @@ def execute(argv: list[str], cwd: Path, timeout: float = 60, extra_env: dict | N
                 result['runtime_error'] = True
                 result['stderr'] = 'Tool execution timed out. '
             finally:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                assert process.stdin is not None
+                process.stdin.close()
                 process.wait()
             result['exit_code'] = process.returncode
             result['ok'] = process.returncode == 0 and not result['stderr']
