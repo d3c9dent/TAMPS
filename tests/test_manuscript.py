@@ -3,6 +3,7 @@ from __future__ import annotations
 import shutil
 
 import pytest
+from sandbox_support import require_sandbox
 
 from tamps.manuscript import apply_edits, compile_project, import_project, metrics, source_bundle
 
@@ -102,18 +103,12 @@ def _require_latex():
         pytest.skip('Requires a real TeX installation.')
 
 
-def _check_isolation(receipt):
-    if receipt['runtime_error'] and ('sandbox_apply: Operation not permitted' in receipt['error'] or
-                                     'bwrap' in receipt['error']):
-        pytest.skip('Requires permission to start the OS sandbox.')
-
-
 def test_real_compilation_and_ref_errors(tmp_path, paper):
     _require_latex()
     dest = tmp_path / 'project'
     import_project(paper / 'main.tex', dest)
     report = compile_project(dest, 'main.tex', tmp_path / 'build')
-    _check_isolation(report)
+    require_sandbox(report)
     assert report['ok'], report['error']
     assert report['pages'] == 1
     assert (tmp_path / 'build' / 'manuscript.pdf').read_bytes().startswith(b'%PDF')
@@ -128,7 +123,7 @@ def test_detects_duplicate_labels(tmp_path, paper):
     _require_latex()
     (paper / 'parts/argument.tex').write_text(ARGUMENT.replace('thm:sum', 'lem:one'))
     report = compile_project(paper, 'main.tex', tmp_path / 'build')
-    _check_isolation(report)
+    require_sandbox(report)
     assert not report['ok'] and 'multiply' in report['error'].lower()
 
 
@@ -180,7 +175,7 @@ def test_alternate_tex_engine(tmp_path, engine):
     (src / 'paper.tex').write_text(f'% !TeX program = {engine}\n'
                                    r'\documentclass{article}\begin{document}Proof.\end{document}')
     report = compile_project(src, 'paper.tex', tmp_path / 'build')
-    _check_isolation(report)
+    require_sandbox(report)
     assert report['ok'] and report['pages'] == 1, report['error']
 
 
@@ -202,7 +197,7 @@ def test_real_bibliography(tmp_path, backend):
     imported = tmp_path / 'input'
     import_project(src / 'paper.tex', imported)
     report = compile_project(imported, 'paper.tex', tmp_path / 'build')
-    _check_isolation(report)
+    require_sandbox(report)
     assert report['ok'], report['error']
     assert any(run['argv'][0] == backend for run in report['runs'])
 
@@ -236,7 +231,7 @@ def test_real_pdf_geometry_covers_later_pages_and_accepts_added_length(tmp_path)
     (src / 'main.tex').write_text(
         r'\documentclass{article}\begin{document}First.\newpage Second.\end{document}')
     old = compile_project(src, 'main.tex', tmp_path / 'first-build')
-    _check_isolation(old)
+    require_sandbox(old)
     assert old['ok'], old['error']
     for name, text, status in (
         ('crop', r'\pdfpageattr{/CropBox [0 0 240 300]}Second.', 'changed'),

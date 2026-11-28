@@ -87,6 +87,13 @@ def _command(argv: list[str], work: Path) -> list[str]:
         # /tmp, pid namespace, service sockets, credentials or repository mount.
         args = [sandbox, '--die-with-parent', '--unshare-all', '--cap-drop', 'ALL',
                 '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp']
+        # A selected tool can cross an unmounted directory through an intermediate
+        # symlink, e.g. Debian's /usr/bin/bibtex -> /etc/alternatives/bibtex.
+        # Recreate only those links; TeX also dispatches by its original argv[0].
+        link = executable
+        while link.is_symlink():
+            roots.append(link)
+            link = Path(os.path.normpath(link.parent / os.readlink(link)))
         # bwrap requires a writable parent mount while constructing child mounts.
         # Retain distro symlinks (/bin, /lib64) and avoid binding twice under /usr.
         mounted: list[Path] = []

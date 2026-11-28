@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from sandbox_support import require_sandbox
 
 from tamps import protocol, workflow
 from tamps.computations import run_calculation
@@ -115,9 +116,7 @@ def _unlocked(path):
 def test_real_director_death_during_second_cycle(tmp_path, phase):
     if phase == "compute":
         probe = run_calculation({"adapter":"python","code":"print(1)"}, tmp_path/"tool-probe")
-        if probe["runtime_error"] and ("sandbox_apply: Operation not permitted" in probe["error"]
-                                        or "bwrap" in probe["error"]):
-            pytest.skip("Requires a functioning OS tool sandbox")
+        require_sandbox(probe)
         assert probe["ok"], probe["error"]
     root = tmp_path/"project"
     original = root/"original"

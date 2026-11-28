@@ -3,16 +3,34 @@ from __future__ import annotations
 import json
 import sys
 
-import pytest
+from sandbox_support import require_sandbox
 
 from tamps.computations import Adapter, run_calculation
+from tamps import isolation
+
+
+def test_linux_preserves_only_selected_executable_links(tmp_path, monkeypatch):
+    tool = tmp_path / 'real-bibtex'
+    tool.touch()
+    alternatives = tmp_path / 'alternatives'
+    alternatives.mkdir()
+    mid = alternatives / 'bibtex'
+    mid.symlink_to('../real-bibtex')
+    selected = tmp_path / 'bibtex'
+    selected.symlink_to(mid)
+    monkeypatch.setattr(isolation.sys, 'platform', 'linux')
+    monkeypatch.setattr(isolation.shutil, 'which', lambda name: '/usr/bin/bwrap')
+    monkeypatch.setattr(isolation, '_runtime_roots', lambda executable: [tool])
+    command = isolation._command([str(selected), 'job'], tmp_path / 'work')
+    links = {tuple(command[i + 1:i + 3]) for i, arg in enumerate(command) if arg == '--symlink'}
+    assert links == {(str(mid), str(selected)), ('../real-bibtex', str(mid))}
+    assert str(alternatives) not in command
+    assert command[-2:] == [str(selected), 'job']
 
 
 def checked(spec, out, **kwargs):
     receipt = run_calculation(spec, out, **kwargs)
-    if receipt['runtime_error'] and ('sandbox_apply: Operation not permitted' in receipt['error'] or
-                                     'bwrap' in receipt['error']):
-        pytest.skip('Requires permission to start the OS sandbox.')
+    require_sandbox(receipt)
     return receipt
 
 
