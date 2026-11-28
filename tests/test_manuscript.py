@@ -205,3 +205,21 @@ def test_real_bibliography(tmp_path, backend):
     _check_isolation(report)
     assert report['ok'], report['error']
     assert any(run['argv'][0] == backend for run in report['runs'])
+
+
+@pytest.mark.parametrize(('old', 'new'), [
+    ('A proof.', r'{\small A proof.}'),
+    (r'{\footnotesize A proof.}', r'{\tiny A proof.}'),
+    (r'\baselineskip=12pt', r'\baselineskip=8pt'),
+    (r'\vskip 8pt plus 1pt', r'\vskip 8pt plus 4pt'),
+    (r'\renewcommand{\baselinestretch}{1.0}', r'\renewcommand{\baselinestretch}{0.5}'),
+    (r'\advance\textheight by 1in', r'\advance\textheight by 3in'),
+    (r'\begin{spacing}{1.5}', r'\begin{spacing}{0.9}'),
+    (r'A proof.', r'\twocolumn A proof.'),
+])
+def test_layout_declarations_are_frozen(tmp_path, old, new):
+    src = tmp_path / 'src'
+    src.mkdir()
+    (src / 'main.tex').write_text(old)
+    with pytest.raises(ValueError, match='layout'):
+        apply_edits(src, tmp_path / 'candidate', [{'path': 'main.tex', 'before': old, 'after': new}])

@@ -22,10 +22,36 @@ _DEP = re.compile(r'\\(input|include|subfile|includegraphics\*?|includepdf|'
                   r'addbibresource|bibliography|bibliographystyle|documentclass|LoadClass|'
                   r'usepackage|RequirePackage|lstinputlisting|VerbatimInput)\s*'
                   r'(?:\[[^\]]*\]\s*)?\{([^{}]*)\}')
+# These guards compare actual declaration text and register assignments. TeX
+# expansion is programmable, so reviewers also inspect the whole source diff.
 _LAYOUT = re.compile(r'\\(?:geometry|newgeometry|restoregeometry|fontsize|linespread|'
-                     r'setstretch|documentclass|usepackage|pagestyle|setlength|addtolength|'
-                     r'vspace|hspace|enlargethispage|baselinestretch)\*?\s*'
-                     r'(?:\[[^\]]*\]\s*)?(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*){0,2}')
+                     r'setstretch|documentclass|usepackage|RequirePackage|pagestyle|thispagestyle|'
+                     r'setlength|addtolength|vspace|hspace|enlargethispage|'
+                     r'changefontsizes|setmainfont|renewgeometry|scalebox|resizebox|'
+                     r'pagebreak|nopagebreak|linebreak|nolinebreak)'
+                     r'(?![A-Za-z@])\*?\s*(?:\[[^\]]*\]\s*)?'
+                     r'(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*){0,3}')
+_FONT_OR_PAGE = re.compile(r'\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|'
+                          r'LARGE|huge|Huge|selectfont|singlespacing|onehalfspacing|doublespacing|'
+                          r'flushbottom|raggedbottom|newpage|clearpage|cleardoublepage|'
+                          r'onecolumn|twocolumn|sloppy|fussy)(?![A-Za-z@])')
+_DIMEN = (r'baselineskip|baselinestretch|arraystretch|jot|parskip|parindent|hsize|vsize|'
+          r'linewidth|columnwidth|textwidth|textheight|paperwidth|paperheight|'
+          r'pdfpagewidth|pdfpageheight|hoffset|voffset|topmargin|oddsidemargin|'
+          r'evensidemargin|headheight|headsep|footskip|columnsep|lineskip|lineskiplimit|'
+          r'abovedisplayskip|belowdisplayskip|abovedisplayshortskip|belowdisplayshortskip|'
+          r'topsep|partopsep|itemsep|parsep|floatsep|textfloatsep|intextsep|'
+          r'clubpenalty|widowpenalty|tolerance|pretolerance|emergencystretch')
+_GLUE = r'[+-]?\s*(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:true\s*)?(?:[A-Za-z]+|\\[A-Za-z@]+)?'
+_ASSIGNMENT = re.compile(r'\\(?:' + _DIMEN + r'|vskip|hskip|kern|mkern)(?![A-Za-z@])'
+                         r'(?:\s*(?:=|by)?\s*(?:' + _GLUE + r'|\\[A-Za-z@]+)'
+                         r'(?:\s*(?:plus|minus)\s*' + _GLUE + r')*)?')
+_REDEFINE = re.compile(r'\\(?:renewcommand|providecommand|newcommand|def|gdef|edef|xdef)\*?'
+                       r'\s*\{?\s*\\(?:' + _DIMEN +
+                       r'|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)'
+                       r'(?![A-Za-z@])\s*\}?\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}')
+_LAYOUT_ENV = re.compile(r'\\(?:begin|end)\s*\{(?:spacing|singlespace|onehalfspace|doublespace|'
+                         r'multicols\*?|small|footnotesize|scriptsize|tiny)\}(?:\s*\{[^{}]*\})?')
 _ENGINES = {'pdflatex', 'xelatex', 'lualatex'}
 
 
@@ -183,7 +209,10 @@ def source_bundle(tree: Path) -> dict[str, str]:
 
 def _formatting(source: str) -> list[str]:
     cleaned = _uncomment(source)
-    return [item.strip() for item in _LAYOUT.findall(cleaned)]
+    guards = (_LAYOUT, _FONT_OR_PAGE, _ASSIGNMENT, _REDEFINE, _LAYOUT_ENV)
+    matches = ((match.start(), match[0].strip()) for pattern in guards
+               for match in pattern.finditer(cleaned))
+    return [command for _, command in sorted(matches)]
 
 
 def apply_edits(base: Path, dest: Path, edits: list[dict]) -> None:
