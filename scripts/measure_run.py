@@ -37,6 +37,8 @@ def measure(root: Path) -> dict:
     settings: collections.Counter = collections.Counter()
     preflight: list[int] = []
     before_retry = 0
+    sessions = set()
+    turns = set()
     with sqlite3.connect(dbpath.as_uri()+"?mode=ro", uri=True) as db:
         rows = db.execute("SELECT id,key,role,receipt,tokens FROM attempts WHERE role!='TOOL' ORDER BY started")
         for attempt, key, role, raw, observed in rows:
@@ -50,6 +52,13 @@ def measure(root: Path) -> dict:
             usage = receipt.get("usage", {})
             if receipt.get("status") == "completed":
                 group["successful_sessions"] += 1
+                if receipt.get("session_id"):
+                    sessions.add(receipt["session_id"])
+                if receipt.get("turn_id"):
+                    turns.add(receipt["turn_id"])
+                retrieval = receipt.get("source_retrieval") or {}
+                if retrieval.get("request_turn_id"):
+                    turns.add(retrieval["request_turn_id"])
                 if phase(key) == "preflight":
                     preflight.append(usage.get("input_tokens", 0))
             for k in ("input_tokens","output_tokens","cached_input_tokens","reasoning_output_tokens"):
@@ -79,7 +88,8 @@ def measure(root: Path) -> dict:
     for s in groups.values():
         total.update(s)
     return {"status":state["status"],"accepted_versions":state["version"],"complete_cycles":cycles,
-            "totals":dict(total),"phases":dict(sorted(groups.items())),
+            "elapsed_active_seconds":state.get("elapsed"),"distinct_successful_native_sessions":len(sessions),
+            "distinct_successful_native_turns":len(turns),"totals":dict(total),"phases":dict(sorted(groups.items())),
             "initial_data_field_bytes":dict(fields.most_common()),
             "preflight_input_token_range":[min(preflight),max(preflight)] if preflight else [],
             "reported_tokens_from_incomplete_attempts":before_retry,
