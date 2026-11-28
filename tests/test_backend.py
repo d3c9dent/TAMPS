@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tamps.backend import BackendError, NativeBackend, _attest, _client_env, health, preflight_models
+from tamps.backend import BackendError, NativeBackend, _attest, _client_env, cancellation_receipt, health, preflight_models
 
 
 SCHEMA = {
@@ -138,7 +138,9 @@ def test_cancel_kills_native_process(tmp_path):
         task.cancel()
         with pytest.raises(asyncio.CancelledError) as error:
             await task
-        assert getattr(error.value, "receipt")["session_id"] == "s"
+        assert task.cancelled()
+        receipt = cancellation_receipt(error.value)
+        assert receipt["session_id"] == "s" and receipt["status"] == "incomplete"
     asyncio.run(exercise())
     with pytest.raises(ProcessLookupError):
         os.kill(int((tmp_path / "pid").read_text()), 0)
