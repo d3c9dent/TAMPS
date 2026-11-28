@@ -50,13 +50,23 @@ def index_sources(root, sources, previous=None) -> dict:
         for i, part in enumerate(parts):
             sha = digest(part)
             path = cache / f"{sha}.json"
+            facts = None
             if path.is_file():
-                facts = json.loads(path.read_text(encoding="utf-8"))
-                reused += 1
-            else:
+                try:
+                    cached = json.loads(path.read_text(encoding="utf-8"))
+                    checksum = digest(json.dumps([sha, cached["analysis"]], sort_keys=True))
+                    if checksum == cached["checksum"]:
+                        facts = cached["analysis"]
+                except (ValueError, KeyError, TypeError):
+                    # Rebuild a damaged or older cache record from the authoritative source.
+                    pass
+            if facts is None:
                 facts = summarize_section(part)
-                write_json(path, facts)
+                checksum = digest(json.dumps([sha, facts], sort_keys=True))
+                write_json(path, {"analysis":facts, "checksum":checksum})
                 analyzed += 1
+            else:
+                reused += 1
             key = f"{name}:{i}"
             sections[key] = {"file": name, "offset": offset, "sha256": sha, **facts}
             for label in facts["labels"]:

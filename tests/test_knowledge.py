@@ -148,3 +148,14 @@ def test_native_second_turn_is_same_session_and_operates_only_on_supplied_text(m
     assert json.loads(peer.turns[1]["input"][0]["text"]) == sources
     assert receipt["turn_id"] == "tid-2" and receipt["source_retrieval"]["request_turn_id"] == "tid-1"
     assert receipt["tokens"] == 200
+
+def test_corrupted_section_cache_is_rebuilt_from_source(tmp_path):
+    sources = {"main.tex": SOURCE}
+    original = knowledge.index_sources(tmp_path,sources)
+    center = original["sections"][original["owners"]["thm:main"]]
+    cached = tmp_path / "knowledge" / "sections-v1" / (center["sha256"] + ".json")
+    packet = json.loads(cached.read_text())
+    packet["analysis"]["references"] = ["invented"]
+    cached.write_text(json.dumps(packet))
+    restored = knowledge.index_sources(tmp_path,sources,original)
+    assert restored["analyses_new"] == 1 and restored["graph"] == original["graph"]

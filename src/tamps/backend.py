@@ -387,9 +387,9 @@ class NativeBackend:
             packet = _json(sources)
             receipt["source_retrieval"] = {"request_turn_id": receipt["turn_id"], "sha256": _digest(packet),
                                            "bytes": len(packet), "first_turn_tokens": receipt["tokens"]}
-            # Codex reports cumulative thread usage. Require a fresh measurement after the retrieval.
-            receipt["tokens"] = None
-        if "source_retrieval" in receipt and receipt["tokens"] < receipt["source_retrieval"]["first_turn_tokens"]:
+            # Keep the first turn's measured usage if the continuation is interrupted.
+            # A successful answer must have received a strictly newer cumulative report.
+        if "source_retrieval" in receipt and receipt["tokens"] <= receipt["source_retrieval"]["first_turn_tokens"]:
             raise BackendError("Incomplete cumulative native usage after source retrieval.")
         receipt["turn_finished_at"] = time.time()
         return answer
