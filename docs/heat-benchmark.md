@@ -31,3 +31,11 @@ $$
 E(u^r)+\sum_{m=1}^r E(\delta_m)+\tfrac12\|d-a\|_{\ell^2_\tau(1:r)}^2=E(u^0)+F_r/2.
 $$
 Dropping the two nonnegative terms gives the node estimate. Using $2d=f+(d-a)$ and $2a=f-(d-a)$ gives the bound $(\sqrt{F_n}+\sqrt{2E(u^0)+F_n})/2$ for both time norms. The second independent reviewer counted five technical mechanisms in the original and four in the proposal. The first counted six and four. Both agreed that the Fourier and kernel estimates were replaced by a physical-space balance and the theorem was preserved. The nonpromotion of this particular proposal remains part of its benchmark result. [Full proposed proof, unpromoted](../examples/heat-grid-proposal/main.tex)
+
+## Accepted development-pilot proof
+
+The two-cycle v0.1.0 baseline ended **CONVERGED** at the original version with zero promotions. Both final reviewers recognized the direct proof and its outstanding layout check. Their decision concerned ending the current search; the unpromoted repair remained actionable.
+
+A one-cycle development pilot at commit `4a592cf` promoted an alternative proof and ended **BUDGET_EXHAUSTED**. The protected theorem's TeX block is byte-for-byte identical to the original. The pilot factors the spatial operator by a periodic difference and its adjoint. Expanding the forced equation yields a single summed energy balance. The parallelogram identity gives the required factor $1/\sqrt2$ in the forcing contribution to the node bound. Splitting the solution into its homogeneous and zero-initial forced responses gives the factor $1/\sqrt2$ on the initial-energy contribution to both time norms. The derivative forcing coefficient also improves from two to one inside the proof. The statement continues to cover complex nonzero-mean data, arbitrary positive steps and every advertised endpoint.
+
+Both native reviewers reconstructed this proof and passed all five gates. The named dependency depth fell from 3 to 0, and the count of nontrivial auxiliary lemmas from 3 to 0. Reviewer 1 counted 6→6 technical mechanisms and reviewer 2 counted 6→5. Proof tokens rose from 931 to 933 and both manuscripts occupied two pages. The structural benefit is that a reader can recover the quantitative inequalities from one energy balance without following a Fourier-mode kernel argument. [Complete accepted pilot proof](../examples/heat-grid-pilot/main.tex)
