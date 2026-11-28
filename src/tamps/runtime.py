@@ -83,7 +83,7 @@ class Context:
 
     async def call(self, key, role, instruction, payload, schema, *, retries=None, reasoning=None):
         self.check()
-        from .backend import SOURCE_INSTRUCTION
+        from .backend import SOURCE_INSTRUCTION, cancellation_receipt
         if reasoning is not None and reasoning not in self.config["research"]["allowed_reasoning"]:
             raise ValueError("Unapproved adaptive reasoning setting")
         contextual = getattr(self.backend, "invoke_with_context", None)
@@ -108,6 +108,18 @@ class Context:
             spec.append(reasoning)
         fingerprint = self._fingerprint(spec)
         retry = self.config["runtime"]["retries"] if retries is None else retries
+
+        async def invoke(partial_receipt):
+            try:
+                if contextual and (source_library or reasoning is not None):
+                    return await contextual(role, instruction, payload, schema,
+                                            sources=source_library, reasoning=reasoning)
+                return await self.backend.invoke(role, instruction, payload, schema)
+            except asyncio.CancelledError as exc:
+                # wait_for can propagate the supervisor's own cancellation instead of the worker's.
+                partial_receipt.update(cancellation_receipt(exc))
+                raise
+
         for number in range(retry + 1):
             self.check()
             attempt, cached = self.store.take(key, fingerprint, role)
@@ -116,13 +128,9 @@ class Context:
             path = f"logs/invocations/{attempt}"
             self.save(f"{path}/request.json", dict(key=key, role=role, instruction=instruction,
                                                     data=payload, schema=schema))
-            receipt = {}
+            receipt: dict = {}
             try:
-                if contextual and (source_library or reasoning is not None):
-                    job = contextual(role, instruction, payload, schema, sources=source_library, reasoning=reasoning)
-                else:
-                    job = self.backend.invoke(role, instruction, payload, schema)
-                worker = asyncio.create_task(job)
+                worker = asyncio.create_task(invoke(receipt))
                 self.pending.add(worker)
                 try:
                     value, receipt = await asyncio.wait_for(worker, self.config["runtime"]["agent_timeout_seconds"] + 10)
@@ -145,9 +153,8 @@ class Context:
             except Interrupted as exc:
                 self.store.failed(key, attempt, str(exc), receipt, *self._account(receipt))
                 raise
-            except asyncio.CancelledError as exc:
-                partial = getattr(exc, "receipt", None) or receipt
-                self.store.failed(key, attempt, "Invocation interrupted", partial, *self._account(partial))
+            except asyncio.CancelledError:
+                self.store.failed(key, attempt, "Invocation interrupted", receipt, *self._account(receipt))
                 raise
             except Exception as exc:
                 receipt = getattr(exc, "receipt", None) or receipt

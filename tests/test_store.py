@@ -159,6 +159,57 @@ def test_cancel_runner_and_resume(project):
     asyncio.run(scenario())
 
 
+def test_cancel_call_records_observed_usage_once(project):
+    async def scenario(db):
+        observed = asyncio.Event()
+        exited = asyncio.Event()
+
+        class PartialBackend:
+            calls = 0
+
+            async def invoke(self, role, instructions, data, schema):
+                self.calls += 1
+                receipt = {"session_id": "partial-test-session", "tokens": 13,
+                           "usage": {"input_tokens": 10, "output_tokens": 3}}
+                observed.set()
+                try:
+                    await asyncio.Future()
+                except asyncio.CancelledError as exc:
+                    receipt["status"] = "incomplete"
+                    setattr(exc, "receipt", receipt)
+                    raise
+                finally:
+                    exited.set()
+
+        cfg = load_config()
+        cfg["runtime"].update(retries=2, input_usd_per_million=2, output_usd_per_million=4)
+        backend = PartialBackend()
+        ctx = Context(db, cfg, backend)
+        call = asyncio.create_task(ctx.call("cancelled", "A", "Check", {}, SCHEMA))
+        await asyncio.wait_for(observed.wait(), 3)
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(call, 3)
+        assert call.cancelled() and exited.is_set()
+        assert backend.calls == 1 and not ctx.pending
+
+    with contextlib.closing(Store(project)) as db:
+        db.start(False)
+        asyncio.run(scenario(db))
+    with contextlib.closing(Store(project)) as db:
+        state = db.db.execute("SELECT state FROM tasks WHERE key='cancelled'").fetchone()[0]
+        assert state == "failed"
+        attempts = db.db.execute("SELECT receipt,tokens,cost FROM attempts WHERE key='cancelled'").fetchall()
+        assert len(attempts) == 1
+        row = attempts[0]
+        receipt = json.loads(row["receipt"])["provider"]
+        assert receipt["session_id"] == "partial-test-session" and receipt["status"] == "incomplete"
+        assert row["tokens"] == receipt["tokens"] == 13
+        assert row["cost"] == pytest.approx(32 / 1_000_000)
+        usage = db.status()["usage"]
+        assert usage["tokens"] == 13 and usage["estimated_usd"] == pytest.approx(row["cost"])
+
+
 @pytest.mark.parametrize("text",[
     "research: {discussion_agents: 1}", "verification: {require_proof_review: false}",
     "project: {typo: x}", "resources: {max_cost: 2}", "convergence: {stagnation_cycles: true}",
