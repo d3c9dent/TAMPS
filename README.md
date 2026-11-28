@@ -89,7 +89,7 @@ The package ships its complete default `tamps.yaml`. Pass a partial YAML file us
 
 The application records independent AI assessments. A model can miss a quantifier or accept an invalid argument. A successful compilation checks the TeX artifact. CAS and numerical replays establish only the computation described in their receipts. Inspect the frozen mathematical contract and review arguments before relying on a research result.
 
-The structural dependency graph uses explicit LaTeX environments and references. Semantic reviewers examine implicit dependencies and quantitative strength. Available model context limits how much of a large paper fits in an invocation. The v0.1.0 literature adapter fetches original arXiv HTML and can defer an externally dependent proof when the required original statement is unavailable. Convergence concerns the attempted methods and the current contract.
+The structural dependency graph uses explicit LaTeX environments and references. Semantic reviewers examine implicit dependencies and quantitative strength. Available model context limits how much of a large paper fits in an invocation. The literature adapter reads original arXiv HTML. If it finds no accessible article and has public search terms, it searches Crossref journal and book records and can read numbered sections of supported Springer Nature articles. External results require an exact passage in retrieved full text. Unavailable statements remain unresolved. Convergence concerns the attempted methods and the current contract.
 
 ## Privacy, contribution and citation
 
