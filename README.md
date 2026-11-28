@@ -2,9 +2,79 @@
 
 **Discover simpler proofs. Verify rigorously. Iterate autonomously.**
 
-An autonomous multi-agent harness for mathematical proof discovery, simplification, verification, and iterative LaTeX manuscript optimization.
+An autonomous multi-agent research harness for mathematical proof discovery, simplification, independent verification, and iterative LaTeX manuscript optimization.
 
 A shorter manuscript can still require the same estimates. TAMPS looks for a change in the mathematics: a different proof, an identity that replaces several estimates, or an auxiliary lemma the main theorem no longer needs. It imports a mathematical paper, freezes its theorem contract and asks three researchers to look for such changes. It edits and compiles an isolated candidate. Two fresh reviewers reconstruct the mathematics before the director can promote a revision. You can leave a foreground run unattended, inspect the evidence in another terminal and recover from its durable checkpoints.
+
+## Autonomous research workflow
+
+```mermaid
+flowchart TD
+    input["Input LaTeX manuscript"] --> init["Initialize project and compile original"]
+    init --> contract["MAIN and independent auditor freeze the mathematical contract"]
+    contract --> load["Load the latest accepted manuscript"]
+
+    subgraph rounds["Three concurrent researchers in each of three rounds"]
+        direction TB
+        a1["A · Alternative proofs"] --> r1["Round 1 barrier · collect all explorations"]
+        b1["B · Structural analysis"] --> r1
+        c1["C · Mathematical criticism"] --> r1
+        r1 --> a2["A · Cross-examine"]
+        r1 --> b2["B · Cross-examine"]
+        r1 --> c2["C · Cross-examine"]
+        a2 --> r2["Round 2 barrier · share all critiques"]
+        b2 --> r2
+        c2 --> r2
+        r2 --> a3["A · Synthesize"]
+        r2 --> b3["B · Synthesize"]
+        r2 --> c3["C · Synthesize"]
+        a3 --> r3["Round 3 barrier · collect all proposals"]
+        b3 --> r3
+        c3 --> r3
+    end
+
+    load --> a1
+    load --> b1
+    load --> c1
+    r3 --> plan["MAIN selects a strategy"]
+    plan --> search{"Literature needed under configured policy?"}
+    search -->|Yes| refs["Retrieve primary sources and verify applicability"]
+    plan -->|Defer route| decide
+    search -->|No| math["Derive the proof and run requested calculations"]
+    refs --> math
+    math --> draft["Construct candidate and apply LaTeX edits"]
+    draft --> build["Compile manuscript and replay calculations"]
+    build -->|Checks pass| v1
+    build -->|Checks pass| v2
+
+    subgraph verification["Independent mathematical verification"]
+        direction TB
+        v1["Fresh reviewer I"] --> gate["Five gates · contract, proof, computation, manuscript, simplification"]
+        v2["Fresh reviewer II"] --> gate
+    end
+
+    gate --> judge{"MAIN disposition under the gates"}
+    draft -->|Incomplete| judge
+    build -->|Failed check| judge
+    judge -->|Accept| checkpoint["Promote revision and checkpoint"]
+    judge -->|Targeted repair| draft
+    judge -->|Reject| rollback["Retain last accepted version and record failed attempt"]
+    checkpoint --> decide{"MAIN assesses remaining research"}
+    rollback --> decide
+    decide -->|Continue| load
+    decide -->|Eligible for convergence| final["Fresh reviewers reconstruct the accepted proof and assess convergence"]
+    final --> agree{"Reviewers clear convergence and MAIN agrees?"}
+    agree -->|No| load
+    agree -->|Yes| converged["Record CONVERGED"]
+    decide -->|Mathematical obstruction| stopped["Record actual status and retain accepted work"]
+    limits["Scheduler detects a budget limit or runtime failure"] --> stopped
+    converged --> export["tamps export · accepted LaTeX, available PDF, audit and research report"]
+    stopped --> export
+```
+
+Agent A works on alternative proofs. B follows identities, parameters and dependencies. C searches for counterexamples, endpoint failures and lost quantitative information. Each complete round has three independent native calls. Each completed round’s evidence becomes input to the next. Durable role-specific histories span cycles. A reviewer receives a new session, the frozen contract, the accepted and proposed sources, source records, computation evidence and structural comparisons.
+
+The candidate must pass five gates covering contract preservation, proof correctness, computational reproduction, manuscript integrity and substantive simplification. A failed candidate stays in the audit trail. A targeted repair starts a new attempt and repeats verification. MAIN records a mathematical explanation for every disposition. The default convergence rule requires two consecutive completed cycles without substantive improvement, examination of remaining routes, independent final reviews and MAIN’s final decision. The scheduler records a reached cycle, token, time or cost limit as `BUDGET_EXHAUSTED`. An execution failure can suspend the run as `BLOCKED_RUNTIME`. In either case the latest accepted version and its evidence remain available.
 
 ## Installation
 
@@ -40,6 +110,22 @@ For your own paper, run `tamps init ./my-paper.tex`, edit the resulting project�
 
 The public research benchmark studies the forced backward-Euler heat equation on a periodic grid with arbitrarily varying time steps. The original argument passes through row and column kernel estimates, a weighted convolution lemma and a scalar frequency estimate. The principal theorem controls spatial energy, the discrete Laplacian and the time derivative with explicit constants. Its scope includes complex data, nonzero means, zero diffusivity, two spatial nodes and empty time intervals.
 
+At the frozen v0.2.0 release, MAIN accepted two successive simplifications. The first replaced the frequency and convolution estimates with a physical-space energy balance. The second removed the split between the responses to initial data and forcing. The principal theorem remained byte-for-byte identical, including its constants and endpoint cases.
+
+| Measure | Original | First accepted proof | Final accepted proof |
+|---|---:|---:|---:|
+| Explicit proof dependency depth | 3 | 0 | 0 |
+| Nontrivial auxiliary lemmas | 3 | 0 | 0 |
+| Proof tokens | 931 | 904 | 836 |
+| Manuscript pages | 2 | 2 | 2 |
+
+Four independent AI mathematical reviews approved the two revisions. The run used **39 native Codex sessions** and **666,098 reported tokens**. After the second improvement it reached its configured two-cycle ceiling and recorded **`BUDGET_EXHAUSTED`**. Mathematical convergence remains open.
+
+Replaying the v0.1.0 heat transcript with its responses held fixed reduced six measured context fields from 381,446 to 272,516 UTF-8 bytes, a **28.6% reduction**. This isolates the change in serialized data. The live v0.1.0 comparison used 793,744 reported tokens and took a different research path. All **153 automated tests passed on each of macOS and Debian ARM64**, with zero skips. The v0.2.0 validation bundle contains the full proofs, reviewer findings, receipt audits and platform test results. [Reproduction instructions](docs/reproduce-validation.md)
+
+<details>
+<summary>Earlier benchmark and development runs</summary>
+
 The benchmark compares this proof with a physical-space energy argument. Each candidate must account for the coefficients of both the initial energy and the forcing, including the factors of one half. A correct leading idea can still fail a quantitative or typesetting review. The mathematical evaluation records accepted and rejected attempts separately. [Benchmark and proofs](docs/heat-benchmark.md) · [Reproduce the native experiment](docs/reproduce-validation.md)
 
 On the first compiled v0.1.0 proposal both reviewers reconstructed a physical-space polarization identity. It replaced three auxiliary lemmas with a direct proof, reduced explicit dependency depth from three to zero and changed the proof-token count from 931 to 862. Both manuscripts occupied two pages. A 10.42 pt line overflow blocked promotion of that proposal. The benchmark includes its exact source and review outcome.
@@ -48,32 +134,9 @@ The baseline ultimately stopped at the original manuscript after two cycles. In 
 
 The nine first-cycle discussion calls on this heat problem consumed 159,517 reported tokens and 223,497 bytes of initial input data on v0.1.0. The v0.2.0 development run used 157,882 tokens and 222,651 bytes for the same nine roles and rounds. Both used the same model and reasoning level. The development run also received an explicit research question, and the generated responses differed. On a separate fixed transcript from the telescoping control, replay reduced the size of the measured context fields from 250,181 to 139,474 bytes. That comparison isolates serialization and context selection. Provider usage includes instructions, schemas, and responses in addition to those fields. [Measurement method](docs/efficiency.md)
 
+</details>
+
 Version 0.2.0 keeps a section index and a version-bound mathematical memory for each private project. The first research round sees the entire current source. In later rounds the harness can project out explicitly marked, unrelated auxiliary proof bodies while keeping theorem statements, the frozen contract and complete cross-round responses. A researcher can request the full accepted and original sources inside the same native session. Independent reviewers receive the complete candidate and accepted manuscripts.
-
-## Research protocol
-
-```mermaid
-flowchart TD
-    I[Original TeX tree] --> F[Compile original and freeze contract]
-    F --> R1[Round 1 · A, B and C explore independently]
-    R1 --> R2[Barrier · Round 2 cross-examination]
-    R2 --> R3[Barrier · Round 3 synthesis]
-    R3 --> M[MAIN selects a strategy and literature policy]
-    M -->|references needed| L[Primary source retrieval and applicability check]
-    L --> D[Derivation and optional sandboxed calculations]
-    M -->|internal argument| D
-    D --> C[Apply exact source edits and compile]
-    C --> V[Two fresh reviewers reconstruct the proof]
-    V --> J[MAIN accepts, repairs or rejects]
-    J -->|repair| D
-    J --> A[Checkpoint accepted version and remaining obstacles]
-    A -->|continue| R1
-    A -->|eligible| E[Independent final review and MAIN decision]
-```
-
-Agent A works on alternative proofs. B follows identities, parameters and dependencies. C searches for counterexamples, endpoint failures and lost quantitative information. Each complete round has three independent native calls. Each completed round’s evidence becomes input to the next. Durable role-specific histories span cycles. A reviewer receives a new session, the frozen contract, the accepted and proposed sources, source records, computation evidence and structural comparisons.
-
-The candidate must pass five gates covering contract preservation, proof correctness, computational reproduction, manuscript integrity and substantive simplification. A failed candidate stays in the audit trail. A targeted repair starts a new attempt and repeats verification. MAIN records a mathematical explanation for every disposition. The default convergence rule requires two consecutive completed cycles without substantive improvement, examination of remaining routes, independent final reviews and MAIN’s final decision. Resource exhaustion has a separate status.
 
 ## Working with a project
 
